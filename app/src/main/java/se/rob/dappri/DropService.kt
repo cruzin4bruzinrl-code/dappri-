@@ -49,8 +49,14 @@ class DropService : AccessibilityService() {
 
     private fun syncLock() {
         val km = getSystemService(KeyguardManager::class.java)
-        overlay?.setLocked(km.isKeyguardLocked)
+        val l = km.isKeyguardLocked
+        overlay?.setLocked(l)
+        handler.removeCallbacks(lockPoll)
+        val on = getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (l && on) handler.postDelayed(lockPoll, 700)
     }
+
+    private val lockPoll = Runnable { syncLock() }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -60,12 +66,12 @@ class DropService : AccessibilityService() {
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
-        registerReceiver(screenReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+        registerReceiver(screenReceiver, f, Context.RECEIVER_EXPORTED)
         syncLock()
         handler.postDelayed(updateCheck, 5_000)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { syncLock() }
     override fun onInterrupt() {}
 
     override fun onConfigurationChanged(newConfig: Configuration) {

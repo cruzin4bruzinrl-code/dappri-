@@ -294,7 +294,18 @@ class DropOverlay(
     private val tmp = RectF()
     private val union = RectF()
 
+    private val fixedWindow = Build.VERSION.SDK_INT >= 34
+    private val touchRegion = android.graphics.Region()
+
     private fun updateWindow(includeCurrent: Boolean) {
+        if (fixedWindow) {
+            // Fönstret flyttas aldrig: bara den tryckbara ytan ändras. Inga hack vid storleksbyte.
+            val p = pad.toInt()
+            val h = (cy + hr + dp(14f) + dp(214f)).toInt() + 2 * p
+            setWin(0, -p, screenW, h, touchable = mode != Mode.HIDDEN)
+            updateTouchRegion(includeCurrent)
+            return
+        }
         if (mode == Mode.HIDDEN && !includeCurrent) {
             setWin(0, 0, 1, 1, touchable = false)
             return
@@ -307,6 +318,30 @@ class DropOverlay(
         union.inset(-pad, -pad)
         setWin(floor(union.left).toInt(), floor(union.top).toInt(),
             ceil(union.width()).toInt(), ceil(union.height()).toInt(), touchable = mode != Mode.HIDDEN)
+    }
+
+    private fun updateTouchRegion(includeCurrent: Boolean) {
+        if (!fixedWindow || !isAttachedToWindow) return
+        val sc = rootSurfaceControl ?: return
+        if (mode == Mode.OPEN) {
+            touchRegion.set(0, 0, params.width, params.height)
+        } else {
+            touchRegion.setEmpty()
+            for (bl in arrayOf(a, b, neck)) {
+                union.set(bl.targetRect(tmp))
+                if (includeCurrent) union.union(bl.rect(tmp))
+                union.inset(-dp(8f), -dp(8f))
+                union.offset(-params.x.toFloat(), -params.y.toFloat())
+                touchRegion.op(floor(union.left).toInt(), floor(union.top).toInt(),
+                    ceil(union.right).toInt(), ceil(union.bottom).toInt(), android.graphics.Region.Op.UNION)
+            }
+        }
+        try { sc.setTouchableRegion(touchRegion) } catch (e: Exception) { }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        post { updateTouchRegion(true) }
     }
 
     private fun setWin(x: Int, y: Int, w: Int, h: Int, touchable: Boolean) {

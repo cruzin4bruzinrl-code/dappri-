@@ -261,7 +261,7 @@ class DropOverlay(
             else -> Mode.SPLIT
         }
         if (next != mode) { mode = next; fade.snap(0f) }
-        Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y}"
+        Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y} verkligt=${width}x${height}"
         val styleChanged = style != lastStyle
         lastStyle = style
         inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
@@ -453,9 +453,17 @@ class DropOverlay(
         try { sc.setTouchableRegion(touchRegion) } catch (e: Exception) { }
     }
 
+    private var pendingLayout = false
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        post { updateTouchRegion(true) }
+        post {
+            if (pendingLayout) {
+                pendingLayout = false
+                try { wm.updateViewLayout(this, params) } catch (e: Exception) { Hub.err("layout", e) }
+            }
+            updateTouchRegion(true)
+        }
     }
 
     private fun setWin(x: Int, y: Int, w: Int, h: Int, touchable: Boolean) {
@@ -464,7 +472,9 @@ class DropOverlay(
         if (params.x == x && params.y == y && params.width == w && params.height == h && params.flags == flags) return
         params.x = x; params.y = y; params.width = w; params.height = h; params.flags = flags
         if (isAttachedToWindow) {
-            try { wm.updateViewLayout(this, params) } catch (e: Exception) { }
+            try { wm.updateViewLayout(this, params) } catch (e: Exception) { Hub.err("layout", e) }
+        } else {
+            pendingLayout = true
         }
         goo.invalidate(); content.invalidate()
     }

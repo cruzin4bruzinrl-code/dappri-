@@ -17,6 +17,15 @@ import android.service.notification.StatusBarNotification
 /** Läser mediasessioner och pågående notiser och lägger dem i [Hub]. */
 class ActivityListener : NotificationListenerService() {
 
+    companion object {
+        /** System och skärminspelning ska aldrig bli droppar. */
+        val IGNORE = setOf(
+            "android", "com.android.systemui", "com.samsung.android.app.smartcapture",
+            "com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder",
+        )
+    }
+
+
     private val handler = Handler(Looper.getMainLooper())
     private var msm: MediaSessionManager? = null
     private val controllers = HashMap<MediaSession.Token, MediaController>()
@@ -128,7 +137,7 @@ class ActivityListener : NotificationListenerService() {
     @Suppress("DEPRECATION")
     private fun maybePeek(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
-        if (!Hub.peekOn || pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
+        if (!Hub.peekOn || pkg == packageName || pkg in IGNORE) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val ex = n.extras
@@ -173,7 +182,7 @@ class ActivityListener : NotificationListenerService() {
 
     private fun consider(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
-        if (pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
+        if (pkg == packageName || pkg in IGNORE) return
         val n = sbn.notification
         val ex = n.extras
         val template = ex.getString(Notification.EXTRA_TEMPLATE) ?: ""

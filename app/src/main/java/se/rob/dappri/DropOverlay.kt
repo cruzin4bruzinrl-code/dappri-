@@ -474,8 +474,8 @@ class DropOverlay(
                 val h = openH()
                 val ct = cardTopBand()
                 a.set(dp(12f), ct, screenW - dp(24f), h, dp(30f))
-                val l = islandL(); val r = islandR(false)
-                b.set(cx - l, cy - bh / 2, l + r, bh, bh / 2)
+                // ön krymper till en liten droppe runt hålet medan kortet är öppet
+                b.set(cx - dp(14f), cy - dp(9f), dp(28f), dp(18f) + bh / 2, dp(14f))
                 neck.set(cx - dp(12f), cy, dp(24f), ct + dp(20f) - cy, dp(12f))
                 a.feel(260f, 0.68f); b.feel(300f, 0.6f)
             }

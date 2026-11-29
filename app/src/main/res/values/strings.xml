@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_desc">Ritar Droppen – dina pågående aktiviteter som rinner ut ur kamerahålet. dappri läser inget skärminnehåll.</string>
+    <string name="a11y_desc">Ritar Droppen – dina pågående aktiviteter som rinner ut ur kamerahålet. dappri tittar bara på vilka systemfönster som är öppna (notispanel, tangentbord, helskärm) för att gömma droppen. Inget skärminnehåll läses eller sparas.</string>
     <color name="ic_bg">#FF141A22</color>
 </resources>

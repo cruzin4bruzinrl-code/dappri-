@@ -114,7 +114,33 @@ object Tint {
     }
 }
 
+/** Användarens anpassningar. */
+class Cfg(
+    var size: Int = 100,
+    var shadow: Int = 40,
+    var fill: Int = 80,
+    var rim: Int = 45,
+    var round: Int = 100,
+    var color: String = "auto",
+    var bounce: String = "med",
+    var autoHide: Boolean = true,
+) {
+    fun load(p: android.content.SharedPreferences) {
+        size = p.getInt("c_size", 100); shadow = p.getInt("c_shadow", 40); fill = p.getInt("c_fill", 80)
+        rim = p.getInt("c_rim", 45); round = p.getInt("c_round", 100)
+        color = p.getString("c_color", "auto") ?: "auto"; bounce = p.getString("c_bounce", "med") ?: "med"
+        autoHide = p.getBoolean("c_autohide", true)
+    }
+
+    fun accent(): Int? = when (color) {
+        "blue" -> 0xFF7DD3FC.toInt(); "green" -> 0xFF86EFAC.toInt(); "purple" -> 0xFFC4B5FD.toInt()
+        "mono" -> 0xFFE5E7EB.toInt(); else -> null
+    }
+}
+
 object Hub {
+    val cfg = Cfg()
+
     var media: MediaInfo? = null
     val lives = LinkedHashMap<String, LiveInfo>()
 
@@ -122,6 +148,7 @@ object Hub {
     var serviceUp = false
     var listenerUp = false
     var status = ""
+    var env = ""
     var lastError: String? = null
 
     fun err(where: String, e: Throwable) {
@@ -144,6 +171,13 @@ object Hub {
     fun changed() { listeners.toList().forEach { it() } }
 
     fun currentMedia(): MediaInfo? {
+        val m = rawMedia() ?: return null
+        val o = cfg.accent() ?: return m
+        val ink = Tint.fromColor(o).second
+        return MediaInfo(m.controller, m.title, m.artist, m.art, m.durationMs, m.playing, m.posMs, m.posAt, m.speed, m.pkg, o, ink)
+    }
+
+    private fun rawMedia(): MediaInfo? {
         if (!demo) return media
         val (acc, ink) = Tint.fromColor(0xFFFF7A59.toInt())
         return MediaInfo(null, "Kun Herran Kammar", "Suno · demo", null, 208_000L, demoPlaying,
@@ -151,6 +185,12 @@ object Hub {
     }
 
     fun currentLives(): List<LiveInfo> {
+        val list = rawLives()
+        val o = cfg.accent() ?: return list
+        return list.map { LiveInfo(it.key, it.pkg, it.label, it.title, it.text, it.whenMs, it.chrono, it.countDown, it.progress, it.progressMax, it.intent, it.icon, o) }
+    }
+
+    private fun rawLives(): List<LiveInfo> {
         val real = lives.values.toList()
         if (!demo) return real
         val demoLive = LiveInfo("demo-timer", "demo", "Timer", "Pasta", "Tryck för att öppna",
@@ -159,7 +199,7 @@ object Hub {
     }
 
     fun toggleDemoPlay() {
-        val m = currentMedia() ?: return
+        val m = rawMedia() ?: return
         demoPos = m.position()
         demoAt = SystemClock.elapsedRealtime()
         demoPlaying = !demoPlaying

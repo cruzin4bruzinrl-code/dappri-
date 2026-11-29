@@ -65,6 +65,7 @@ class DropService : AccessibilityService() {
         Hub.style = prefs.getString("style", "ink") ?: "ink"
         Hub.peekOn = prefs.getBoolean("peek", true)
         Hub.theme = prefs.getString("theme", "liquid") ?: "liquid"
+        Hub.cfg.load(prefs)
         val wm = getSystemService(WindowManager::class.java)
         try {
             overlay = DropOverlay(this, wm, this).also { it.attach() }
@@ -80,7 +81,40 @@ class DropService : AccessibilityService() {
         handler.postDelayed(updateCheck, 5_000)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { syncLock() }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        syncLock()
+        val t = event?.eventType ?: return
+        if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkEnv()
+    }
+
+    private var sawStatusBar = false
+
+    /** Gömmer droppen när notispanelen är nere, i helskärm och för tangentbordet. */
+    private fun checkEnv() {
+        val ov = overlay ?: return
+        val ws = try { windows } catch (e: Exception) { return } ?: return
+        val wm = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        val d = resources.displayMetrics.density
+        val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        var shade = false; var sb = false; var ime = false
+        val names = StringBuilder()
+        val r = android.graphics.Rect()
+        for (w in ws) {
+            w.getBoundsInScreen(r)
+            when (w.type) {
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> ime = true
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> {
+                    names.append(w.title ?: "?").append(':').append(r.height()).append(' ')
+                    if (r.top <= 0 && r.height() in 1..(80 * d).toInt() && r.width() >= wm.width() * 0.9) sb = true
+                    if (r.height() > wm.height() * 0.6 && r.width() >= wm.width() * 0.9 && !locked) shade = true
+                }
+            }
+        }
+        if (sb) sawStatusBar = true
+        val full = sawStatusBar && !sb && !locked
+        Hub.env = "panel=$shade helskärm=$full tangentbord=$ime | $names"
+        ov.setEnv(shade, full, ime)
+    }
     override fun onInterrupt() {}
 
     override fun onConfigurationChanged(newConfig: Configuration) {

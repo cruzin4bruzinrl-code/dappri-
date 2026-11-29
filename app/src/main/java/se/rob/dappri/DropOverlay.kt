@@ -66,6 +66,9 @@ class Spring(v: Float, var k: Float = 340f, var z: Float = 0.62f) {
     }
 }
 
+/** Global studs-inställning. */
+object Feel { var zMul = 1f }
+
 /** En vätskeform: rundad rektangel där allt fjädrar. */
 class Blob {
     val x = Spring(0f); val y = Spring(0f); val w = Spring(0f); val h = Spring(0f); val r = Spring(0f)
@@ -75,7 +78,7 @@ class Blob {
         x.target = nx; y.target = ny; w.target = nw; h.target = nh; r.target = nr
     }
     fun snapAll() = all.forEach { it.snap(it.target) }
-    fun feel(k: Float, z: Float) = all.forEach { it.k = k; it.z = z }
+    fun feel(k: Float, z: Float) = all.forEach { it.k = k; it.z = min(0.97f, z * Feel.zMul) }
     fun step(dt: Float, eps: Float): Boolean {
         var moving = false
         for (s in all) if (s.step(dt, eps)) moving = true
@@ -166,7 +169,7 @@ class DropOverlay(
         title = "dappri"
     }
 
-    private inner class GooView(private val rim: Boolean) : View(context) {
+    private inner class GooView(private val rim: Boolean, private val shadow: Boolean = false) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         override fun onDraw(c: Canvas) {
@@ -177,9 +180,11 @@ class DropOverlay(
         private fun drawGoo(c: Canvas) {
             val glass = theme != "ink"
             if (rim && !glass) return
+            if (shadow && Hub.cfg.shadow <= 0) return
             syncOffset()
             c.translate(-winX.toFloat(), -winY.toFloat())
-            val inset = if (glass && !rim) dp(1.8f) else 0f
+            val inset = if (glass && !rim && !shadow) dp(1.8f) else 0f
+            val rf = 0.3f + 0.7f * Hub.cfg.round / 100f
             val acc = Hub.currentMedia()?.accent ?: Hub.currentLives().lastOrNull()?.accent ?: Tint.DEFAULT_ACCENT
             val hsv = FloatArray(3); Color.colorToHSV(acc, hsv)
             val topC: Int; val botC: Int
@@ -195,8 +200,11 @@ class DropOverlay(
                 if (breathe && bl === a) r.inset(-dp(2f) * sin(t * 1.8f), dp(1.4f) * sin(t * 1.8f))
                 if (bl !== hole) r.inset(inset, inset)
                 if (r.width() < 0.5f || r.height() < 0.5f) continue
-                val rad = max(0f, bl.radius() - if (bl !== hole) inset else 0f)
+                if (shadow && (bl === hole || bl === neck)) continue
+                val base = if (bl === hole) bl.radius() else bl.radius() * rf
+                val rad = max(0f, base - if (bl !== hole) inset else 0f)
                 when {
+                    shadow -> { p.shader = null; p.color = Color.BLACK }
                     rim -> { p.shader = null; p.color = Color.WHITE }
                     glass && bl !== hole -> {
                         p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, topC, botC, Shader.TileMode.CLAMP)
@@ -210,15 +218,21 @@ class DropOverlay(
         }
     }
 
+    private val gooShadow = GooView(false, shadow = true)
     private val gooRim = GooView(true)
     private val goo = GooView(false)
 
     private fun applyThemeAlpha() {
+        val cfg = Hub.cfg
+        val fillA = cfg.fill / 100f
         when (theme) {
-            "liquid" -> { gooRim.alpha = 0.45f; goo.alpha = if (locked) 0.92f else 0.78f }
-            "frost" -> { gooRim.alpha = 0.6f; goo.alpha = if (locked) 0.95f else 0.9f }
+            "liquid" -> { gooRim.alpha = cfg.rim / 100f; goo.alpha = if (locked) max(fillA, 0.92f) else fillA }
+            "frost" -> { gooRim.alpha = min(1f, cfg.rim / 100f + 0.15f); goo.alpha = if (locked) max(fillA, 0.95f) else min(1f, fillA + 0.12f) }
             else -> { gooRim.alpha = 0f; goo.alpha = 1f }
         }
+        gooShadow.alpha = cfg.shadow / 100f * 0.75f
+        gooShadow.translationY = dp(2f) + dp(4f) * cfg.shadow / 100f
+        Feel.zMul = when (cfg.bounce) { "low" -> 1.4f; "high" -> 0.7f; else -> 1f }
     }
 
     private val content = object : View(ctx) {
@@ -230,6 +244,7 @@ class DropOverlay(
 
     init {
         clipChildren = false
+        addView(gooShadow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(gooRim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(goo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -242,6 +257,7 @@ class DropOverlay(
         ))
         goo.setRenderEffect(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm), blur))
         gooRim.setRenderEffect(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm), blur))
+        gooShadow.setRenderEffect(RenderEffect.createBlurEffect(dp(9f), dp(9f), Shader.TileMode.DECAL))
         neck.feel(300f, 0.7f)
     }
 
@@ -279,6 +295,7 @@ class DropOverlay(
         screenH = m.bounds.height()
         landscape = m.bounds.width() > m.bounds.height()
         navH = m.windowInsets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom.toFloat()
+        sbH = m.windowInsets.getInsets(android.view.WindowInsets.Type.statusBars()).top.toFloat().takeIf { it > 0f } ?: dp(32f)
         val cut = m.windowInsets.displayCutout
         val rect = cut?.boundingRects?.minByOrNull { it.top }
         if (rect != null && rect.top < dp(60f)) {
@@ -299,10 +316,35 @@ class DropOverlay(
     private fun primaryIsMedia(): Boolean = Hub.currentMedia() != null
     private var shownPeek: PeekInfo? = null
 
+    private var envShade = false; private var envFull = false; private var envIme = false
+
+    fun setEnv(shade: Boolean, full: Boolean, ime: Boolean) {
+        if (shade == envShade && full == envFull && ime == envIme) return
+        envShade = shade; envFull = full; envIme = ime
+        refresh()
+    }
+
+    private fun suppressed(): Boolean {
+        if (!Hub.cfg.autoHide) return false
+        if (envShade || envFull) return true
+        return envIme && (style == "orb" || style == "tide" || style == "edge")
+    }
+
+    private val tuck = Runnable {
+        if (style == "orb" && !dragging && (mode == Mode.COMPACT || mode == Mode.SPLIT) && !tucked) {
+            tucked = true; applyTargets(); kick()
+        }
+    }
+
+    private fun scheduleTuck() {
+        removeCallbacks(tuck)
+        if (style == "orb") postDelayed(tuck, 4000)
+    }
+
     private fun collapsedMode(): Mode {
         val count = (if (Hub.currentMedia() != null) 1 else 0) + (if (Hub.currentLives().isNotEmpty()) 1 else 0)
         return when {
-            landscape || count == 0 -> Mode.HIDDEN
+            landscape || count == 0 || suppressed() -> Mode.HIDDEN
             count == 1 -> Mode.COMPACT
             else -> Mode.SPLIT
         }
@@ -314,7 +356,8 @@ class DropOverlay(
         val peek = Hub.peek
         val next = when {
             landscape -> Mode.HIDDEN
-            peek != null -> Mode.PEEK
+            peek != null && (peek.call || !suppressed()) -> Mode.PEEK
+            suppressed() -> Mode.HIDDEN
             mode == Mode.OPEN && ((openIsMedia && media != null) || (!openIsMedia && lives.isNotEmpty())) -> Mode.OPEN
             else -> collapsedMode()
         }
@@ -326,7 +369,10 @@ class DropOverlay(
         Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y} verkligt=${width}x${height}"
         val styleChanged = style != lastStyle
         lastStyle = style
-        if (next != mode) { mode = next; fade.snap(0f) }
+        if (next != mode) {
+            mode = next; fade.snap(0f)
+            if (mode == Mode.COMPACT || mode == Mode.SPLIT) scheduleTuck() else tucked = false
+        }
         applyThemeAlpha()
         inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
         applyTargets()
@@ -343,12 +389,19 @@ class DropOverlay(
     // ---------- geometri per stil ----------
 
     private val top get() = cy + hr
-    private val orbS get() = dp(64f)
-    private val orbCx get() = if (dragging) dragX else if (orbRight) screenW - dp(20f) - orbS / 2 else dp(20f) + orbS / 2
-    private val orbCy get() = if (dragging) dragY else if (orbYFrac > 0f) orbYFrac * screenH else screenH - dp(210f)
-    private val edgeY get() = screenH * 0.42f
-    private val tideH get() = dp(46f)
-    private val tideY get() = screenH - navH - dp(20f) - tideH
+    private val sc get() = Hub.cfg.size / 100f
+    private var sbH = 0f
+    private var tucked = false
+    private var edgeYFrac = prefs.getFloat("edgeY", 0.3f)
+    private val orbS get() = dp(56f) * sc
+    private val orbCx get() = when {
+        dragging && style == "orb" -> dragX
+        tucked -> if (orbRight) screenW + orbS * 0.12f else -orbS * 0.12f
+        orbRight -> screenW - dp(16f) - orbS / 2
+        else -> dp(16f) + orbS / 2
+    }
+    private val orbCy get() = if (dragging && style == "orb") dragY else if (orbYFrac > 0f) orbYFrac * screenH else screenH - dp(230f)
+    private val edgeY get() = if (dragging && style == "edge") dragY else edgeYFrac * screenH
 
     private fun openH(): Float = when {
         mode == Mode.PEEK -> if (Hub.peek?.call == true) dp(160f) else dp(96f)
@@ -390,13 +443,18 @@ class DropOverlay(
         return s * lim * (1f - kotlin.math.exp(-abs(dv) / lim))
     }
 
-    private fun cardTopInk() = top + dp(14f)
-
-    /** Öppen med musik: varje stil har sin egen form. */
     private fun mediaOpen() = mode == Mode.OPEN && openIsMedia && Hub.currentMedia() != null
     private fun bloom() = mediaOpen()
 
+    /** Höjden på ön i statusraden. */
+    private val bandH get() = (sbH - dp(5f)).coerceIn(dp(22f), dp(32f)) * sc
+    private fun cardTopBand() = cy + bandH / 2 + dp(10f)
+
+    private fun islandL() = dp(118f) * sc
+    private fun islandR(split: Boolean) = (if (split) dp(100f) else dp(44f)) * sc
+
     private fun layoutInk() {
+        val bh = bandH
         when (mode) {
             Mode.HIDDEN -> {
                 a.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
@@ -404,28 +462,22 @@ class DropOverlay(
                 neck.set(cx - hr / 2, cy, hr, 1f, hr / 2)
                 a.feel(300f, 0.8f); b.feel(300f, 0.8f)
             }
-            Mode.COMPACT -> {
-                val big = locked
-                val w = if (big) dp(272f) else dp(204f)
-                val h = if (big) dp(50f) else dp(38f)
-                a.set(cx - w / 2, top + dp(12f), w, h, h / 2)
-                b.set(cx - dp(11f), cy - dp(7f), dp(22f), dp(22f), dp(11f))
-                neck.set(cx - dp(7f), cy, dp(14f), top + dp(26f) - cy, dp(7f))
+            Mode.COMPACT, Mode.SPLIT -> {
+                // en ö runt kamerahålet, inne i statusraden
+                val l = islandL(); val r = islandR(mode == Mode.SPLIT)
+                a.set(cx - l, cy - bh / 2, l + r, bh, bh / 2)
+                b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
+                neck.set(cx - hr / 2, cy - hr / 2, hr, hr, hr / 2)
                 a.feel(380f, 0.55f); b.feel(320f, 0.6f)
             }
             Mode.OPEN, Mode.PEEK -> {
                 val h = openH()
-                a.set(dp(12f), cardTopInk(), screenW - dp(24f), h, dp(38f))
-                b.set(cx - dp(15f), cy - dp(10f), dp(30f), dp(30f), dp(15f))
-                neck.set(cx - dp(12f), cy, dp(24f), top + dp(38f) - cy, dp(12f))
+                val ct = cardTopBand()
+                a.set(dp(12f), ct, screenW - dp(24f), h, dp(30f))
+                val l = islandL(); val r = islandR(false)
+                b.set(cx - l, cy - bh / 2, l + r, bh, bh / 2)
+                neck.set(cx - dp(12f), cy, dp(24f), ct + dp(20f) - cy, dp(12f))
                 a.feel(260f, 0.68f); b.feel(300f, 0.6f)
-            }
-            Mode.SPLIT -> {
-                val py = max(cy - dp(15f), dp(2f))
-                a.set(cx - dp(16f) - dp(150f), py, dp(150f), dp(30f), dp(15f))
-                b.set(cx + dp(16f), py, dp(126f), dp(30f), dp(15f))
-                neck.set(cx - dp(40f), cy - dp(5f), dp(80f), dp(10f), dp(5f))
-                a.feel(340f, 0.58f); b.feel(340f, 0.58f)
             }
         }
     }
@@ -433,9 +485,9 @@ class DropOverlay(
     private fun layoutHalo() {
         if (mediaOpen()) {
             val D = dp(256f)
-            a.set(cx - D / 2, top + dp(20f), D, D, D / 2)
+            a.set(cx - D / 2, cy + bandH / 2 + dp(14f), D, D, D / 2)
             b.set(cx - dp(13f), cy - dp(8f), dp(26f), dp(26f), dp(13f))
-            neck.set(cx - dp(10f), cy, dp(20f), top + dp(30f) - cy, dp(10f))
+            neck.set(cx - dp(10f), cy, dp(20f), bandH / 2 + dp(24f), dp(10f))
             a.feel(240f, 0.6f); return
         }
         if (mode != Mode.COMPACT && mode != Mode.SPLIT) { layoutInk(); return }
@@ -447,58 +499,49 @@ class DropOverlay(
     }
 
     private fun layoutPearls() {
-        val s = dp(40f)
+        val ps = bandH
         when (mode) {
             Mode.COMPACT -> {
-                a.set(cx - s / 2, top + dp(16f), s, s, s / 2)
-                b.set(cx - dp(9f), cy - dp(4f), dp(18f), dp(18f), dp(9f))
-                neck.set(cx - dp(5f), cy, dp(10f), top + dp(20f) - cy, dp(5f))
-                a.feel(300f, 0.42f); b.feel(300f, 0.6f)
+                a.set(cx + hr + dp(10f), cy - ps / 2, ps, ps, ps / 2)
+                b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
+                neck.set(cx, cy - dp(5f), hr + dp(16f), dp(10f), dp(5f))
+                a.feel(320f, 0.42f); b.feel(300f, 0.6f)
             }
             Mode.SPLIT -> {
-                a.set(cx - dp(46f) - s / 2, top + dp(20f), s, s, s / 2)
-                b.set(cx + dp(46f) - s / 2, top + dp(20f), s, s, s / 2)
-                neck.set(cx - dp(48f), top + dp(2f), dp(96f), dp(13f), dp(6.5f))
-                a.feel(300f, 0.42f); b.feel(280f, 0.42f)
+                a.set(cx - hr - dp(10f) - ps, cy - ps / 2, ps, ps, ps / 2)
+                b.set(cx + hr + dp(10f), cy - ps / 2, ps, ps, ps / 2)
+                neck.set(cx - hr - dp(16f), cy - dp(5f), 2 * hr + dp(32f), dp(10f), dp(5f))
+                a.feel(320f, 0.42f); b.feel(300f, 0.42f)
             }
             else -> {
                 if (mediaOpen()) {
                     val w = dp(206f); val h = dp(312f)
-                    a.set(cx - w / 2, top + dp(22f), w, h, w / 2)
-                    b.set(cx - dp(13f), cy - dp(8f), dp(26f), dp(26f), dp(13f))
-                    neck.set(cx - dp(9f), cy, dp(18f), top + dp(34f) - cy, dp(9f))
+                    val t0 = cy + ps / 2 + dp(14f)
+                    a.set(cx - w / 2, t0, w, h, w / 2)
+                    b.set(cx + hr + dp(10f), cy - ps / 2, ps, ps, ps / 2)
+                    neck.set(cx - dp(9f), cy, dp(18f), t0 + dp(16f) - cy, dp(9f))
                     a.feel(230f, 0.5f)
                 } else layoutInk()
             }
         }
     }
 
+    /** Tidvatten: en tunn linje ovanför navigeringen (ritas i innehållslagret). */
+    private val lineY get() = screenH - navH - dp(9f)
+
     private fun layoutTide() {
-        val W = screenW.toFloat(); val y = tideY; val h = tideH
+        val W = screenW.toFloat(); val y = lineY
         when (mode) {
-            Mode.HIDDEN -> {
-                a.set(W / 2 - dp(20f), y + h + dp(30f), dp(40f), 0f, 0f)
-                b.set(W / 2, y + h + dp(30f), 0f, 0f, 0f); neck.set(W / 2, y + h + dp(30f), 0f, 0f, 0f)
-            }
-            Mode.COMPACT -> {
-                a.set(W * 0.12f, y, W * 0.76f, h, h / 2)
-                b.set(W / 2 - dp(10f), y + h / 2 - dp(10f), dp(20f), dp(20f), dp(10f))
-                neck.set(W / 2 - dp(8f), y + h / 2 - dp(8f), dp(16f), dp(16f), dp(8f))
-                a.feel(320f, 0.5f)
-            }
-            Mode.SPLIT -> {
-                val split = W * 0.56f
-                a.set(dp(14f), y, split - dp(24f), h, h / 2)
-                b.set(split + dp(10f), y, W - split - dp(24f), h, h / 2)
-                neck.set(split - dp(22f), y + h / 2 - dp(8f), dp(34f), dp(16f), dp(8f))
-                a.feel(320f, 0.5f); b.feel(320f, 0.5f)
+            Mode.HIDDEN, Mode.COMPACT, Mode.SPLIT -> {
+                a.set(W / 2, y, 0f, 0f, 0f); b.set(W / 2, y, 0f, 0f, 0f); neck.set(W / 2, y, 0f, 0f, 0f)
+                a.feel(300f, 0.7f)
             }
             Mode.OPEN, Mode.PEEK -> {
                 val oh = if (mediaOpen()) dp(136f) else openH()
-                a.set(dp(12f), y + h - oh, W - dp(24f), oh, dp(38f))
-                b.set(W / 2 - dp(10f), y + h - dp(20f), dp(20f), dp(20f), dp(10f))
-                neck.set(W / 2 - dp(8f), y + h - dp(18f), dp(16f), dp(16f), dp(8f))
-                a.feel(260f, 0.66f)
+                a.set(dp(12f), y - dp(8f) - oh, W - dp(24f), oh, dp(30f))
+                b.set(W / 2, y, 0f, 0f, 0f)
+                neck.set(W / 2 - dp(9f), y - dp(20f), dp(18f), dp(14f), dp(7f))
+                a.feel(260f, 0.62f)
             }
         }
     }
@@ -519,18 +562,18 @@ class DropOverlay(
                 a.feel(k, z); b.feel(k * 0.8f, z); neck.feel(k * 0.9f, z)
             }
             Mode.SPLIT -> {
-                val sx = orbCx + dir * dp(60f); val sy = orbCy - dp(34f)
+                val sx = orbCx + dir * s * 0.95f; val sy = orbCy - s * 0.55f
+                val ss = s * 0.66f
                 a.set(bx, by, s, s, s / 2)
-                b.set(sx - dp(21f), sy - dp(21f), dp(42f), dp(42f), dp(21f))
+                b.set(sx - ss / 2, sy - ss / 2, ss, ss, ss / 2)
                 val mx = (sx + orbCx) / 2; val my = (sy + orbCy) / 2
-                neck.set(mx - dp(10f), my - dp(10f), dp(20f), dp(20f), dp(10f))
-                // satelliten släpar efter bollen – som en droppe i en tråd
+                neck.set(mx - dp(9f), my - dp(9f), dp(18f), dp(18f), dp(9f))
                 a.feel(k, z); b.feel(k * 0.45f, 0.5f); neck.feel(k * 0.6f, 0.55f)
             }
             Mode.OPEN, Mode.PEEK -> if (bloom()) {
-                // blom: bollen växer och kontrollerna sprutar ut som droppar
                 val B = dp(100f)
-                a.set(orbCx - B / 2, orbCy - B / 2, B, B, B / 2)
+                val ocx = if (orbRight) screenW - dp(20f) - B / 2 else dp(20f) + B / 2
+                a.set(ocx - B / 2, orbCy - B / 2, B, B, B / 2)
                 val up = orbCy > dp(260f)
                 val sx = if (orbRight) -1f else 1f
                 val sy = if (up) -1f else 1f
@@ -539,23 +582,23 @@ class DropOverlay(
                 val sizes = floatArrayOf(dp(50f), dp(64f), dp(50f))
                 for (i in 0 until 3) {
                     val ang = Math.toRadians(angs[i].toDouble())
-                    val ex = orbCx + sx * (R * kotlin.math.cos(ang)).toFloat()
+                    val ex = ocx + sx * (R * kotlin.math.cos(ang)).toFloat()
                     val ey = orbCy + sy * (R * kotlin.math.sin(ang)).toFloat()
                     val sz = sizes[i]
                     extras[i].set(ex - sz / 2, ey - sz / 2, sz, sz, sz / 2)
                     extras[i].feel(260f - i * 30f, 0.45f)
                 }
                 val pw = dp(230f); val ph = dp(52f)
-                val px = if (orbRight) orbCx + B / 2 - pw else orbCx - B / 2
+                val px = if (orbRight) ocx + B / 2 - pw else ocx - B / 2
                 val py = if (up) orbCy - R - dp(64f) - ph else orbCy + R + dp(64f)
                 b.set(px, py, pw, ph, ph / 2)
-                neck.set(orbCx - dp(8f), orbCy - dp(8f), dp(16f), dp(16f), dp(8f))
+                neck.set(ocx - dp(8f), orbCy - dp(8f), dp(16f), dp(16f), dp(8f))
                 a.feel(300f, 0.45f); b.feel(220f, 0.5f)
             } else {
                 val h = openH()
                 val above = by - dp(18f) - h > dp(60f)
                 val cTop = if (above) by - dp(18f) - h else by + s + dp(18f)
-                a.set(dp(12f), cTop, screenW - dp(24f), h, dp(38f))
+                a.set(dp(12f), cTop, screenW - dp(24f), h, dp(30f))
                 b.set(bx, by, s, s, s / 2)
                 val ny = if (above) cTop + h - dp(24f) else by + s / 2
                 val nh = if (above) by + dp(30f) - ny else cTop + dp(24f) - ny
@@ -567,32 +610,35 @@ class DropOverlay(
 
     private fun layoutEdge() {
         val y = edgeY; val W = screenW.toFloat()
+        val T = dp(48f) * sc
         val off = { bl: Blob -> bl.set(W + dp(6f), y - dp(20f), dp(10f), dp(40f), dp(5f)) }
         when (mode) {
             Mode.HIDDEN -> { off(a); off(b); off(neck) }
             Mode.COMPACT -> {
-                a.set(W - dp(32f), y - dp(32f), dp(70f), dp(64f), dp(32f))
+                a.set(W - T * 0.5f, y - T / 2, T * 1.3f, T, T / 2)
                 off(b)
-                neck.set(W - dp(6f), y - dp(70f), dp(14f), dp(140f), dp(6f))
+                neck.set(W - dp(5f), y - T * 1.1f, dp(12f), T * 2.2f, dp(6f))
                 a.feel(340f, 0.45f)
             }
             Mode.SPLIT -> {
-                a.set(W - dp(32f), y - dp(76f), dp(70f), dp(64f), dp(32f))
-                b.set(W - dp(32f), y + dp(12f), dp(70f), dp(64f), dp(32f))
-                neck.set(W - dp(6f), y - dp(100f), dp(14f), dp(200f), dp(6f))
+                a.set(W - T * 0.5f, y - T * 1.12f, T * 1.3f, T, T / 2)
+                b.set(W - T * 0.5f, y + T * 0.12f, T * 1.3f, T, T / 2)
+                neck.set(W - dp(5f), y - T * 1.5f, dp(12f), T * 3f, dp(6f))
                 a.feel(340f, 0.45f); b.feel(340f, 0.45f)
             }
             Mode.OPEN, Mode.PEEK -> if (mediaOpen()) {
                 val w = dp(168f); val h = dp(392f)
-                a.set(W - w, y - h / 2, w + dp(40f), h, dp(44f))
+                val yc = y.coerceIn(h / 2 + dp(40f), screenH - h / 2 - dp(60f))
+                a.set(W - w, yc - h / 2, w + dp(40f), h, dp(40f))
                 off(b)
-                neck.set(W - dp(6f), y - h / 2 - dp(20f), dp(14f), h + dp(40f), dp(6f))
+                neck.set(W - dp(5f), yc - h / 2 - dp(20f), dp(12f), h + dp(40f), dp(6f))
                 a.feel(240f, 0.55f)
             } else {
                 val h = openH()
-                a.set(dp(40f), y - h / 2, W, h, dp(38f))
+                val yc = y.coerceIn(h / 2 + dp(40f), screenH - h / 2 - dp(60f))
+                a.set(dp(40f), yc - h / 2, W, h, dp(30f))
                 off(b)
-                neck.set(W - dp(6f), y - h / 2 - dp(20f), dp(14f), h + dp(40f), dp(6f))
+                neck.set(W - dp(5f), yc - h / 2 - dp(20f), dp(12f), h + dp(40f), dp(6f))
                 a.feel(260f, 0.66f)
             }
         }
@@ -644,6 +690,10 @@ class DropOverlay(
                 touchRegion.op(floor(union.left).toInt(), floor(union.top).toInt(),
                     ceil(union.right).toInt(), ceil(union.bottom).toInt(), android.graphics.Region.Op.UNION)
             }
+            if (style == "tide" && (mode == Mode.COMPACT || mode == Mode.SPLIT)) {
+                val y = lineY - params.y
+                touchRegion.op((screenW * 0.25f).toInt(), (y - dp(20f)).toInt(), (screenW * 0.75f).toInt(), (y + dp(14f)).toInt(), android.graphics.Region.Op.UNION)
+            }
             // medan man drar: hela skärmen så fingret inte tappas
             if (dragging || pullX != 0f || pullY != 0f) touchRegion.set(0, 0, params.width, params.height)
         }
@@ -671,7 +721,7 @@ class DropOverlay(
         } else {
             pendingLayout = true
         }
-        goo.invalidate(); gooRim.invalidate(); content.invalidate()
+        goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
     }
 
     // ---------- animation ----------
@@ -696,7 +746,7 @@ class DropOverlay(
             if (fade.step(dt, 0.004f)) moving = true
             if (inkCur != inkTarget) { inkCur = lerpColor(inkCur, inkTarget, 0.12f); moving = true }
             if (slosh > 0.1f) { slosh *= 0.94f; moving = true } else slosh = 0f
-            goo.invalidate(); gooRim.invalidate(); content.invalidate()
+            goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
             if (moving) {
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
@@ -798,15 +848,8 @@ class DropOverlay(
                 pearl(c, rA, m1, l1, al)
                 if (!compact && live != null) pearl(c, rB, null, live, al)
             }
-            "tide" -> {
-                tideFill(c, rA, m1, l1, al)
-                if (m1 != null) chipMedia(c, rA, m1, al) else if (l1 != null) chipLive(c, rA, l1, al)
-                if (!compact && live != null) { tideFill(c, rB, null, live, al); chipLive(c, rB, live, al) }
-            }
-            else -> {
-                if (m1 != null) chipMedia(c, rA, m1, al) else if (l1 != null) chipLive(c, rA, l1, al)
-                if (!compact && live != null) chipLive(c, rB, live, al)
-            }
+            "tide" -> tideLine(c, media, live, al)
+            else -> bandChip(c, rA, m1, l1, if (compact) null else live, al)
         }
     }
 
@@ -1092,9 +1135,56 @@ class DropOverlay(
     }
 
     /** Kantflöde: ikon i den synliga halvan av bulan. */
+    /** Bläck: innehållet i ön, uppdelat runt kamerahålet. */
+    private fun bandChip(c: Canvas, r: RectF, m: MediaInfo?, l: LiveInfo?, right: LiveInfo?, al: Float) {
+        if (r.width() < dp(40f)) return
+        val leftEnd = cx - hr - dp(7f)
+        val base = r.centerY() + sp(4f)
+        val s = r.height() - dp(6f)
+        val icx = r.left + dp(3f) + s / 2
+        if (m != null) {
+            art(c, m.art, RectF(icx - s / 2, r.centerY() - s / 2, icx + s / 2, r.centerY() + s / 2), s / 2, m.accent, al)
+            text(c, m.title, icx + s / 2 + dp(6f), base, 11.5f, Color.WHITE, bold, leftEnd - (icx + s / 2 + dp(6f)), al)
+        } else if (l != null) {
+            fill.color = fadeC(l.accent, al * 0.25f); c.drawCircle(icx, r.centerY(), s / 2, fill)
+            clockGlyph(c, icx, r.centerY(), s * 0.7f, fadeC(l.accent, al))
+            text(c, l.title, icx + s / 2 + dp(6f), base, 11.5f, Color.WHITE, bold, leftEnd - (icx + s / 2 + dp(6f)), al)
+        }
+        val rs = cx + hr + dp(7f); val re = r.right - dp(9f)
+        val rl = right ?: (if (m == null) l else null)
+        val tt = rl?.timeText()
+        when {
+            right != null -> {
+                clockGlyph(c, rs + dp(7f), r.centerY(), dp(13f), fadeC(right.accent, al))
+                text(c, tt ?: right.title, re, base, 11.5f, right.accent, bold, re - rs - dp(18f), al, alignRight = true)
+            }
+            m != null -> bars(c, re, r.centerY(), m.accent, m.playing, al)
+            tt != null && rl != null -> text(c, tt, re, base, 11.5f, rl.accent, bold, re - rs, al, alignRight = true)
+        }
+    }
+
+    /** Tidvatten: tunn vätskelinje ovanför navigeringen. */
+    private fun tideLine(c: Canvas, m: MediaInfo?, l: LiveInfo?, al: Float) {
+        val W = screenW.toFloat(); val y = lineY
+        val segs = if (m != null && l != null) listOf(Triple(W * 0.3f, W * 0.49f, 0), Triple(W * 0.51f, W * 0.7f, 1))
+        else listOf(Triple(W * 0.3f, W * 0.7f, if (m != null) 0 else 1))
+        val h = dp(4.5f) * sc
+        for ((x0, x1, which) in segs) {
+            val acc = if (which == 0) m?.accent ?: Tint.DEFAULT_ACCENT else l?.accent ?: Tint.DEFAULT_ACCENT
+            val f = if (which == 0) progressOf(m, null) else progressOf(null, l)
+            r2.set(x0, y - h / 2, x1, y + h / 2)
+            fill.color = fadeC(0x4DFFFFFF, al); c.drawRoundRect(r2, h / 2, h / 2, fill)
+            r2.right = x0 + (x1 - x0) * f.coerceIn(0.03f, 1f)
+            fill.color = fadeC(acc, al)
+            fill.setShadowLayer(dp(6f), 0f, 0f, fadeC(acc, al * 0.8f))
+            c.drawRoundRect(r2, h / 2, h / 2, fill)
+            fill.clearShadowLayer()
+        }
+    }
+
     private fun edgeIcon(c: Canvas, r: RectF, m: MediaInfo?, l: LiveInfo?, al: Float) {
-        val s = dp(28f)
-        val icx = r.left + dp(17f); val icy = r.centerY()
+        val s = r.height() * 0.46f
+        val icx = r.left + r.height() * 0.27f; val icy = r.centerY()
         if (m != null) {
             art(c, m.art, RectF(icx - s / 2, icy - s / 2, icx + s / 2, icy + s / 2), s / 2, m.accent, al)
         } else if (l != null) {
@@ -1311,9 +1401,12 @@ class DropOverlay(
             MotionEvent.ACTION_DOWN -> {
                 downX = e.rawX; downY = e.rawY; moved = false; fired = false
                 val inA = a.rect(rA).also { it.inset(-dp(10f), -dp(10f)) }.contains(downX, downY)
-                canDrag = style == "orb" && (mode == Mode.COMPACT || mode == Mode.SPLIT) && inA
+                val collapsed = mode == Mode.COMPACT || mode == Mode.SPLIT
+                val inB = b.rect(rB).also { it.inset(-dp(10f), -dp(10f)) }.contains(downX, downY)
+                canDrag = collapsed && ((style == "orb" && inA) || (style == "edge" && (inA || inB)))
                 canPull = !canDrag && mode != Mode.HIDDEN && inA
-                if (canDrag) { grabDx = orbCx - downX; grabDy = orbCy - downY }
+                removeCallbacks(tuck)
+                if (canDrag) { grabDx = orbCx - downX; grabDy = (if (style == "edge") edgeY else orbCy) - downY }
                 if (mode == Mode.COMPACT || mode == Mode.SPLIT) postDelayed(longPress, 450)
                 return true
             }
@@ -1326,6 +1419,7 @@ class DropOverlay(
                 if (!moved || fired) return true
                 if (dragging) {
                     val nx = e.rawX + grabDx; val ny = e.rawY + grabDy
+                    if (tucked) tucked = false
                     slosh = min(dp(10f), slosh + (abs(nx - dragX) + abs(ny - dragY)) * 0.08f)
                     dragX = nx; dragY = ny
                     applyTargets(); kick()
@@ -1374,6 +1468,15 @@ class DropOverlay(
     }
 
     private fun finishDrag() {
+        if (style == "edge") {
+            edgeYFrac = dragY.coerceIn(dp(120f), screenH - dp(160f)) / screenH
+            dragging = false
+            prefs.edit().putFloat("edgeY", edgeYFrac).apply()
+            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            applyTargets(); kick()
+            return
+        }
+        scheduleTuck()
         orbRight = dragX > screenW / 2f
         val y = dragY.coerceIn(dp(140f), screenH - dp(150f))
         orbYFrac = y / screenH
@@ -1426,12 +1529,16 @@ class DropOverlay(
                 }
             }
             Mode.COMPACT -> {
+                if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
                 openIsMedia = primaryIsMedia()
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 setMode(Mode.OPEN)
             }
             Mode.SPLIT -> {
+                if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
                 when {
+                    style == "ink" -> { openIsMedia = x < cx; setMode(Mode.OPEN) }
+                    style == "tide" -> { openIsMedia = x < screenW / 2f; setMode(Mode.OPEN) }
                     hitA -> { openIsMedia = true; setMode(Mode.OPEN) }
                     hitB -> { openIsMedia = false; setMode(Mode.OPEN) }
                     else -> squish()

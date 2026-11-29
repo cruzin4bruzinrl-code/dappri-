@@ -104,6 +104,16 @@ object Hub {
     val lives = LinkedHashMap<String, LiveInfo>()
 
     var demo = false
+    var serviceUp = false
+    var listenerUp = false
+    var status = ""
+    var lastError: String? = null
+
+    fun err(where: String, e: Throwable) {
+        val st = e.stackTrace.take(4).joinToString(" ← ") { "${it.fileName}:${it.lineNumber}" }
+        lastError = "$where: ${e.javaClass.simpleName}: ${e.message} @ $st"
+        android.util.Log.e("dappri", where, e)
+    }
     var style = "ink"
     private var demoPlaying = true
     private var demoPos = 92_000L

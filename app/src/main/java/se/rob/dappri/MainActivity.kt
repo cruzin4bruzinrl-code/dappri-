@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var notifState: TextView
     private lateinit var installState: TextView
     private lateinit var updateText: TextView
+    private lateinit var diag: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,17 +138,74 @@ class MainActivity : Activity() {
             13f, 0x99FFFFFF.toInt(), false,
         ).apply { setLineSpacing(0f, 1.35f) }, lp(top = 22))
 
+        diag = label("", 12f, 0xCCFFFFFF.toInt(), false).apply {
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = round(0xFF1F1A12.toInt())
+            setTextIsSelectable(true)
+            typeface = Typeface.MONOSPACE
+        }
+        col.addView(label("Felsökning", 17f, Color.WHITE, true), lp(top = 22))
+        col.addView(diag, lp(top = 8))
+        col.addView(button("Uppdatera felsökning") { refreshDiag() }, lp(top = 8))
+        col.addView(button("Rensa kraschlogg") {
+            getSharedPreferences("dappri", MODE_PRIVATE).edit().remove("crash").apply(); Hub.lastError = null; refreshDiag()
+        }, lp(top = 8))
+
         handleIntent(intent)
+    }
+
+    private fun refreshDiag() {
+        val m = Hub.currentMedia()
+        val crash = getSharedPreferences("dappri", MODE_PRIVATE).getString("crash", null)
+        diag.text = buildString {
+            appendLine("version   v${BuildConfig.VERSION_CODE}")
+            appendLine("droppen   ${if (Hub.serviceUp) "igång" else "INTE igång"}")
+            appendLine("notiser   ${if (Hub.listenerUp) "ansluten" else "INTE ansluten"}")
+            appendLine("media     ${m?.title ?: "-"} ${if (m?.playing == true) "(spelar)" else ""}")
+            appendLine("aktivitet ${Hub.currentLives().size} st")
+            appendLine("status    ${Hub.status}")
+            appendLine("fel       ${Hub.lastError ?: "-"}")
+            append("krasch    ${crash ?: "-"}")
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshStates()
+        refreshDiag()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        diag = label("", 12f, 0xCCFFFFFF.toInt(), false).apply {
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = round(0xFF1F1A12.toInt())
+            setTextIsSelectable(true)
+            typeface = Typeface.MONOSPACE
+        }
+        col.addView(label("Felsökning", 17f, Color.WHITE, true), lp(top = 22))
+        col.addView(diag, lp(top = 8))
+        col.addView(button("Uppdatera felsökning") { refreshDiag() }, lp(top = 8))
+        col.addView(button("Rensa kraschlogg") {
+            getSharedPreferences("dappri", MODE_PRIVATE).edit().remove("crash").apply(); Hub.lastError = null; refreshDiag()
+        }, lp(top = 8))
+
         handleIntent(intent)
+    }
+
+    private fun refreshDiag() {
+        val m = Hub.currentMedia()
+        val crash = getSharedPreferences("dappri", MODE_PRIVATE).getString("crash", null)
+        diag.text = buildString {
+            appendLine("version   v${BuildConfig.VERSION_CODE}")
+            appendLine("droppen   ${if (Hub.serviceUp) "igång" else "INTE igång"}")
+            appendLine("notiser   ${if (Hub.listenerUp) "ansluten" else "INTE ansluten"}")
+            appendLine("media     ${m?.title ?: "-"} ${if (m?.playing == true) "(spelar)" else ""}")
+            appendLine("aktivitet ${Hub.currentLives().size} st")
+            appendLine("status    ${Hub.status}")
+            appendLine("fel       ${Hub.lastError ?: "-"}")
+            append("krasch    ${crash ?: "-"}")
+        }
     }
 
     private fun handleIntent(i: Intent?) {

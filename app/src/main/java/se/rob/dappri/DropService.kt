@@ -64,7 +64,12 @@ class DropService : AccessibilityService() {
         Hub.demo = prefs.getBoolean("demo", false)
         Hub.style = prefs.getString("style", "ink") ?: "ink"
         val wm = getSystemService(WindowManager::class.java)
-        overlay = DropOverlay(this, wm, this).also { it.attach() }
+        try {
+            overlay = DropOverlay(this, wm, this).also { it.attach() }
+            Hub.serviceUp = true
+        } catch (e: Throwable) {
+            Hub.err("start", e)
+        }
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
@@ -82,6 +87,7 @@ class DropService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        Hub.serviceUp = false
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         handler.removeCallbacksAndMessages(null)
         overlay?.detach()

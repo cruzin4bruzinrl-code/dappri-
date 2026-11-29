@@ -155,6 +155,11 @@ class DropOverlay(
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         override fun onDraw(c: Canvas) {
+            val sc = c.save()
+            try { drawGoo(c) } catch (e: Throwable) { Hub.err("goo", e) } finally { c.restoreToCount(sc) }
+        }
+
+        private fun drawGoo(c: Canvas) {
             syncOffset()
             c.save()
             c.translate(-winX.toFloat(), -winY.toFloat())
@@ -173,7 +178,10 @@ class DropOverlay(
     }
 
     private val content = object : View(ctx) {
-        override fun onDraw(c: Canvas) = drawContent(c)
+        override fun onDraw(c: Canvas) {
+            val sc = c.save()
+            try { drawContent(c) } catch (e: Throwable) { Hub.err("rita", e) } finally { c.restoreToCount(sc) }
+        }
     }
 
     init {
@@ -193,7 +201,7 @@ class DropOverlay(
 
     // ---------- livscykel ----------
 
-    private val onHub: () -> Unit = { refresh() }
+    private val onHub: () -> Unit = { try { refresh() } catch (e: Throwable) { Hub.err("refresh", e) } }
 
     fun attach() {
         measureScreen()
@@ -253,6 +261,7 @@ class DropOverlay(
             else -> Mode.SPLIT
         }
         if (next != mode) { mode = next; fade.snap(0f) }
+        Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y}"
         val styleChanged = style != lastStyle
         lastStyle = style
         inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
@@ -467,6 +476,10 @@ class DropOverlay(
 
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(now: Long) {
+            try { frameBody(now) } catch (e: Throwable) { Hub.err("frame", e); running = false; lastFrame = 0L }
+        }
+
+        private fun frameBody(now: Long) {
             val dt = if (lastFrame == 0L) 1f / 120f else ((now - lastFrame) / 1e9f).coerceIn(0.001f, 0.034f)
             lastFrame = now
             val eps = d * 0.3f

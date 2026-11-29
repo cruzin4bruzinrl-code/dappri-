@@ -40,6 +40,7 @@ class ActivityListener : NotificationListenerService() {
         try { msm?.getActiveSessions(cn()) } catch (e: SecurityException) { null }
 
     override fun onListenerConnected() {
+        Hub.listenerUp = true
         val m = getSystemService(MediaSessionManager::class.java)
         msm = m
         try {
@@ -52,6 +53,7 @@ class ActivityListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        Hub.listenerUp = false
         try { msm?.removeOnActiveSessionsChangedListener(sessionListener) } catch (e: Exception) { }
         controllers.values.forEach { it.unregisterCallback(callback) }
         controllers.clear()

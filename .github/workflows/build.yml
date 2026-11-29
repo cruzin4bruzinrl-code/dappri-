@@ -30,7 +30,12 @@ jobs:
           gradle-version: 8.11.1
 
       - name: Bygg APK
-        run: gradle :app:assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle :app:assembleRelease 2>&1 | tee build.log; then
+            grep -E "^e: |error:|What went wrong|Caused by" -A1 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
 

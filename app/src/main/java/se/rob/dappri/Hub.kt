@@ -57,6 +57,21 @@ class LiveInfo(
         if (progressMax > 0) (progress.toFloat() / progressMax).coerceIn(0f, 1f) else null
 }
 
+/** En ny notis eller ett inkommande samtal som tittar fram en stund. */
+class PeekInfo(
+    val key: String,
+    val label: String,
+    val title: String,
+    val text: String,
+    val drawable: android.graphics.drawable.Drawable?,
+    val tint: Boolean,
+    val accent: Int,
+    val intent: PendingIntent?,
+    val call: Boolean,
+    val answer: PendingIntent?,
+    val decline: PendingIntent?,
+)
+
 object Fmt {
     fun dur(ms: Long): String {
         val s = ms / 1000
@@ -115,6 +130,8 @@ object Hub {
         android.util.Log.e("dappri", where, e)
     }
     var style = "ink"
+    var peek: PeekInfo? = null
+    var peekOn = true
     private var demoPlaying = true
     private var demoPos = 92_000L
     private var demoAt = SystemClock.elapsedRealtime()

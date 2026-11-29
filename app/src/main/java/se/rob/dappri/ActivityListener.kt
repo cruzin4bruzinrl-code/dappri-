@@ -1,6 +1,7 @@
 package se.rob.dappri
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -112,11 +113,62 @@ class ActivityListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         consider(sbn)
+        try { maybePeek(sbn) } catch (e: Exception) { Hub.err("peek", e) }
         Hub.changed()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (Hub.lives.remove(sbn.key) != null) Hub.changed()
+        var changed = Hub.lives.remove(sbn.key) != null
+        if (Hub.peek?.key == sbn.key) { Hub.peek = null; changed = true }
+        if (changed) Hub.changed()
+    }
+
+    private val seen = HashSet<String>()
+
+    @Suppress("DEPRECATION")
+    private fun maybePeek(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        if (!Hub.peekOn || pkg == packageName || pkg == "android" || pkg == "com.android.systemui") return
+        val n = sbn.notification
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val ex = n.extras
+        if ((ex.getString(Notification.EXTRA_TEMPLATE) ?: "").contains("MediaStyle")) return
+        val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        val isCall = n.category == Notification.CATEGORY_CALL
+        val firstTime = seen.add(sbn.key)
+        if (seen.size > 400) seen.clear()
+
+        if (isCall) {
+            // besvarat samtal blir en pågående aktivitet i stället
+            if (chrono) { if (Hub.peek?.key == sbn.key) Hub.peek = null; return }
+        } else {
+            if (sbn.isOngoing) return
+            if (!firstTime && n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) return
+            val r = NotificationListenerService.Ranking()
+            if (currentRanking?.getRanking(sbn.key, r) == true) {
+                if (r.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT) return
+                if (!r.matchesInterruptionFilter()) return
+            }
+        }
+
+        var answer: PendingIntent? = ex.getParcelable(Notification.EXTRA_ANSWER_INTENT)
+        var decline: PendingIntent? = ex.getParcelable(Notification.EXTRA_DECLINE_INTENT)
+            ?: ex.getParcelable(Notification.EXTRA_HANG_UP_INTENT)
+        val acts = n.actions
+        if (isCall && acts != null && acts.size >= 2) {
+            if (decline == null) decline = acts[0].actionIntent
+            if (answer == null) answer = acts[acts.size - 1].actionIntent
+        }
+        val large = n.getLargeIcon()?.loadDrawable(this)
+        val dr = large ?: n.smallIcon?.loadDrawable(this)
+        val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
+        Hub.peek = PeekInfo(
+            sbn.key,
+            if (isCall) "Inkommande samtal" else appLabel(pkg),
+            ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg),
+            (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.replace('\n', ' ') ?: "",
+            dr, large == null, accent, n.contentIntent, isCall, answer, decline,
+        )
     }
 
     private fun consider(sbn: StatusBarNotification) {

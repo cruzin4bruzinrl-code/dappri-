@@ -92,6 +92,8 @@ class MainActivity : Activity() {
             "halo" to "Halo – ljusring runt kameran som visar förloppet",
             "orb" to "Tumboll – flytande vätskeboll nere till höger",
             "edge" to "Kantflöde – vätskebulor ur högerkanten",
+            "pearls" to "Pärlband – aktiviteter som pärlor under kameran",
+            "tide" to "Tidvatten – vätskebar längst ner som fylls med förloppet",
         )
         val current = prefs.getString("style", "ink")
         val group = RadioGroup(this).apply {
@@ -119,6 +121,30 @@ class MainActivity : Activity() {
             Hub.changed()
         }
         col.addView(group, lp(top = 12))
+
+        val peekSw = Switch(this).apply {
+            text = "Notisdroppar – nya notiser och samtal tittar fram i droppen"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            isChecked = prefs.getBoolean("peek", true)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = round(0xFF17171F.toInt())
+            setOnCheckedChangeListener { _, on ->
+                prefs.edit().putBoolean("peek", on).apply()
+                Hub.peekOn = on
+            }
+        }
+        col.addView(peekSw, lp(top = 12))
+        col.addView(button("Testa notis") {
+            Hub.peek = PeekInfo("test-notis", "Meddelanden", "Mamma", "Kommer ni på middag på söndag?",
+                getDrawable(R.mipmap.ic_launcher), false, 0xFF7DD3FC.toInt(), null, false, null, null)
+            Hub.changed()
+        }, lp(top = 8))
+        col.addView(button("Testa samtal") {
+            Hub.peek = PeekInfo("test-samtal", "Inkommande samtal", "Mamma", "Mobil",
+                getDrawable(R.mipmap.ic_launcher), false, 0xFF22C55E.toInt(), null, true, null, null)
+            Hub.changed()
+        }, lp(top = 8))
 
         updateText = label("Version v${BuildConfig.VERSION_CODE}", 14f, 0xB3FFFFFF.toInt(), false)
         val upd = LinearLayout(this).apply {

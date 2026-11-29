@@ -63,6 +63,7 @@ class DropService : AccessibilityService() {
         val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
         Hub.demo = prefs.getBoolean("demo", false)
         Hub.style = prefs.getString("style", "ink") ?: "ink"
+        Hub.peekOn = prefs.getBoolean("peek", true)
         val wm = getSystemService(WindowManager::class.java)
         try {
             overlay = DropOverlay(this, wm, this).also { it.attach() }

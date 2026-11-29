@@ -1,0 +1,71 @@
+package se.rob.dappri
+
+import android.accessibilityservice.AccessibilityService
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+
+/** Håller Droppen-fönstret ovanpå statusraden och söker uppdateringar. */
+class DropService : AccessibilityService() {
+
+    private var overlay: DropOverlay? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val updateCheck = object : Runnable {
+        override fun run() {
+            Thread {
+                val r = try { Updater.check() } catch (e: Exception) { null }
+                handler.post {
+                    if (r != null) {
+                        val i = Intent(this@DropService, MainActivity::class.java)
+                            .setAction(Updater.ACTION_UPDATE)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val pi = PendingIntent.getActivity(this@DropService, 3, i,
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                        Hub.lives[Updater.KEY] = LiveInfo(
+                            Updater.KEY, packageName, "dappri", "Ny version v${r.code}",
+                            "Tryck för att installera", 0L, false, false, 0, 0, pi, null,
+                            0xFF7DD3FC.toInt(),
+                        )
+                        Hub.changed()
+                    }
+                }
+            }.start()
+            handler.postDelayed(this, 6 * 60 * 60 * 1000L)
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        Hub.demo = getSharedPreferences("dappri", MODE_PRIVATE).getBoolean("demo", false)
+        val wm = getSystemService(WindowManager::class.java)
+        overlay = DropOverlay(this, wm, this).also { it.attach() }
+        handler.postDelayed(updateCheck, 5_000)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.onConfig()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        handler.removeCallbacksAndMessages(null)
+        overlay?.detach()
+        overlay = null
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        overlay?.detach()
+        overlay = null
+        super.onDestroy()
+    }
+}

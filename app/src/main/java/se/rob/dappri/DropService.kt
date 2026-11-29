@@ -1,8 +1,12 @@
 package se.rob.dappri
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -39,11 +43,25 @@ class DropService : AccessibilityService() {
         }
     }
 
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = syncLock()
+    }
+
+    private fun syncLock() {
+        val km = getSystemService(KeyguardManager::class.java)
+        overlay?.setLocked(km.isKeyguardLocked)
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Hub.demo = getSharedPreferences("dappri", MODE_PRIVATE).getBoolean("demo", false)
         val wm = getSystemService(WindowManager::class.java)
         overlay = DropOverlay(this, wm, this).also { it.attach() }
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
+        }
+        registerReceiver(screenReceiver, f, Context.RECEIVER_NOT_EXPORTED)
+        syncLock()
         handler.postDelayed(updateCheck, 5_000)
     }
 
@@ -56,6 +74,7 @@ class DropService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         handler.removeCallbacksAndMessages(null)
         overlay?.detach()
         overlay = null

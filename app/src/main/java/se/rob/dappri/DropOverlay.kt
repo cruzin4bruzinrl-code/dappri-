@@ -117,6 +117,19 @@ class DropOverlay(
     private var winX = 0; private var winY = 0
     private val pad get() = dp(30f)
 
+    private val loc = IntArray(2)
+    private fun syncOffset() { getLocationOnScreen(loc); winX = loc[0]; winY = loc[1] }
+
+    var locked = false
+        private set
+
+    fun setLocked(l: Boolean) {
+        if (l == locked) return
+        locked = l
+        goo.alpha = if (l) 0.86f else 1f
+        refresh()
+    }
+
     private var inkCur = Tint.DEFAULT_INK
     private var inkTarget = Tint.DEFAULT_INK
 
@@ -141,11 +154,15 @@ class DropOverlay(
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         override fun onDraw(c: Canvas) {
+            syncOffset()
             c.save()
             c.translate(-winX.toFloat(), -winY.toFloat())
             p.color = inkCur
+            val breathe = locked && mode == Mode.COMPACT
+            val t = SystemClock.uptimeMillis() / 1000f
             for (bl in blobs) {
                 bl.rect(r)
+                if (breathe && bl === a) r.inset(-dp(2f) * sin(t * 1.8f), dp(1.4f) * sin(t * 1.8f))
                 if (r.width() < 0.5f || r.height() < 0.5f) continue
                 val rad = bl.radius()
                 c.drawRoundRect(r, rad, rad, p)
@@ -233,8 +250,8 @@ class DropOverlay(
             count == 1 -> Mode.COMPACT
             else -> Mode.SPLIT
         }
-        if (next != mode) mode = next
-        inkTarget = media?.ink ?: Tint.DEFAULT_INK
+        if (next != mode) { mode = next; fade.snap(0f) }
+        inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
         applyTargets()
         kick()
     }
@@ -249,7 +266,8 @@ class DropOverlay(
                 a.feel(300f, 0.8f); b.feel(300f, 0.8f)
             }
             Mode.COMPACT -> {
-                val w = dp(204f); val h = dp(38f)
+                val w = if (locked) dp(272f) else dp(204f)
+                val h = if (locked) dp(50f) else dp(38f)
                 a.set(cx - w / 2, top + dp(12f), w, h, h / 2)
                 b.set(cx - dp(11f), cy - dp(7f), dp(22f), dp(22f), dp(11f))
                 neck.set(cx - dp(7f), cy, dp(14f), top + dp(26f) - cy, dp(7f))
@@ -296,7 +314,6 @@ class DropOverlay(
         else params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         if (params.x == x && params.y == y && params.width == w && params.height == h && params.flags == flags) return
         params.x = x; params.y = y; params.width = w; params.height = h; params.flags = flags
-        winX = x; winY = y
         if (isAttachedToWindow) {
             try { wm.updateViewLayout(this, params) } catch (e: Exception) { }
         }
@@ -338,7 +355,7 @@ class DropOverlay(
         Choreographer.getInstance().postFrameCallback(frame)
     }
 
-    private val tick = Runnable { content.invalidate(); scheduleTick() }
+    private val tick = Runnable { content.invalidate(); if (locked) goo.invalidate(); scheduleTick() }
 
     private fun scheduleTick() {
         removeCallbacks(tick)
@@ -347,9 +364,15 @@ class DropOverlay(
         val bars = m?.playing == true && mode != Mode.OPEN
         val clock = (m?.playing == true) || Hub.currentLives().any { it.chrono }
         when {
-            bars -> postDelayed(tick, 33)
+            bars || (locked && mode == Mode.COMPACT) -> postDelayed(tick, 33)
             clock -> postDelayed(tick, 500)
         }
+    }
+
+    private fun lockInk(accent: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(accent, hsv)
+        return Color.HSVToColor(floatArrayOf(hsv[0], min(0.7f, hsv[1] * 0.85f), 0.3f))
     }
 
     private fun lerpColor(from: Int, to: Int, t: Float): Int {
@@ -372,6 +395,7 @@ class DropOverlay(
     private fun drawContent(c: Canvas) {
         val al = fade.value.coerceIn(0f, 1f)
         if (al < 0.02f || mode == Mode.HIDDEN) return
+        syncOffset()
         c.save()
         c.translate(-winX.toFloat(), -winY.toFloat())
         a.rect(rA); b.rect(rB)
@@ -457,10 +481,21 @@ class DropOverlay(
         val s = r.height() - 2 * p
         r2.set(r.left + p, r.top + p, r.left + p + s, r.top + p + s)
         art(c, m.art, RectF(r2), s / 2, m.accent, al)
-        val barsW = dp(24f)
-        bars(c, r.right - dp(10f), r.centerY(), m.accent, m.playing, al)
         val tx = r2.right + dp(8f)
-        text(c, m.title, tx, r.centerY() + sp(4.5f), 13f, Color.WHITE, bold, r.right - tx - barsW - dp(12f), al)
+        val barsW = dp(24f)
+        bars(c, r.right - dp(12f), r.centerY(), m.accent, m.playing, al)
+        val tw = r.right - tx - barsW - dp(14f)
+        if (r.height() > dp(44f)) {
+            text(c, m.title, tx, r.centerY() - sp(2f), 14f, Color.WHITE, bold, tw, al)
+            text(c, m.artist, tx, r.centerY() + sp(14f), 12f, 0xB3FFFFFF.toInt(), regular, tw, al)
+            fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(1f)
+            fill.color = fadeC(0x40FFFFFF, al)
+            r2.set(r); r2.inset(dp(0.5f), dp(0.5f))
+            c.drawRoundRect(r2, r.height() / 2, r.height() / 2, fill)
+            fill.style = Paint.Style.FILL
+        } else {
+            text(c, m.title, tx, r.centerY() + sp(4.5f), 13f, Color.WHITE, bold, tw, al)
+        }
     }
 
     private fun chipLive(c: Canvas, r: RectF, l: LiveInfo, al: Float) {
@@ -617,6 +652,7 @@ class DropOverlay(
     }
 
     private fun setMode(m: Mode) {
+        if (m != mode) fade.snap(0f)
         mode = m
         applyTargets()
         kick()

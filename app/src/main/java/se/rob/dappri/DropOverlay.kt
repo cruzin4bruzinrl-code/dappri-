@@ -110,7 +110,10 @@ class DropOverlay(
     private var openIsMedia = true
 
     private val hole = Blob(); private val a = Blob(); private val b = Blob(); private val neck = Blob()
-    private val blobs = arrayOf(hole, neck, a, b)
+    private val e1 = Blob(); private val e2 = Blob(); private val e3 = Blob()
+    private val extras = arrayOf(e1, e2, e3)
+    private val blobs = arrayOf(hole, neck, a, b, e1, e2, e3)
+    private val theme get() = Hub.theme
     private val fade = Spring(0f, 260f, 1f)
 
     private var cx = 0f; private var cy = 0f; private var hr = 0f
@@ -163,7 +166,7 @@ class DropOverlay(
         title = "dappri"
     }
 
-    private val goo = object : View(ctx) {
+    private inner class GooView(private val rim: Boolean) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         override fun onDraw(c: Canvas) {
@@ -172,18 +175,49 @@ class DropOverlay(
         }
 
         private fun drawGoo(c: Canvas) {
+            val glass = theme != "ink"
+            if (rim && !glass) return
             syncOffset()
             c.translate(-winX.toFloat(), -winY.toFloat())
-            p.color = inkCur
+            val inset = if (glass && !rim) dp(1.8f) else 0f
+            val acc = Hub.currentMedia()?.accent ?: Hub.currentLives().lastOrNull()?.accent ?: Tint.DEFAULT_ACCENT
+            val hsv = FloatArray(3); Color.colorToHSV(acc, hsv)
+            val topC: Int; val botC: Int
+            if (theme == "frost") {
+                topC = Color.HSVToColor(floatArrayOf(hsv[0], 0.12f, 0.50f)); botC = Color.HSVToColor(floatArrayOf(hsv[0], 0.16f, 0.30f))
+            } else {
+                topC = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.55f, 0.40f)); botC = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1] * 0.7f, 0.13f))
+            }
             val breathe = locked && mode == Mode.COMPACT && style == "ink"
             val t = SystemClock.uptimeMillis() / 1000f
             for (bl in blobs) {
                 bl.rect(r)
                 if (breathe && bl === a) r.inset(-dp(2f) * sin(t * 1.8f), dp(1.4f) * sin(t * 1.8f))
+                if (bl !== hole) r.inset(inset, inset)
                 if (r.width() < 0.5f || r.height() < 0.5f) continue
-                val rad = bl.radius()
+                val rad = max(0f, bl.radius() - if (bl !== hole) inset else 0f)
+                when {
+                    rim -> { p.shader = null; p.color = Color.WHITE }
+                    glass && bl !== hole -> {
+                        p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, topC, botC, Shader.TileMode.CLAMP)
+                    }
+                    glass -> { p.shader = null; p.color = Color.BLACK }
+                    else -> { p.shader = null; p.color = inkCur }
+                }
                 c.drawRoundRect(r, rad, rad, p)
             }
+            p.shader = null
+        }
+    }
+
+    private val gooRim = GooView(true)
+    private val goo = GooView(false)
+
+    private fun applyThemeAlpha() {
+        when (theme) {
+            "liquid" -> { gooRim.alpha = 0.45f; goo.alpha = if (locked) 0.92f else 0.78f }
+            "frost" -> { gooRim.alpha = 0.6f; goo.alpha = if (locked) 0.95f else 0.9f }
+            else -> { gooRim.alpha = 0f; goo.alpha = 1f }
         }
     }
 
@@ -196,6 +230,7 @@ class DropOverlay(
 
     init {
         clipChildren = false
+        addView(gooRim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(goo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val blur = RenderEffect.createBlurEffect(dp(8f), dp(8f), Shader.TileMode.DECAL)
@@ -206,6 +241,7 @@ class DropOverlay(
             0f, 0f, 0f, 22f, -9f * 255f,
         ))
         goo.setRenderEffect(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm), blur))
+        gooRim.setRenderEffect(RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm), blur))
         neck.feel(300f, 0.7f)
     }
 
@@ -291,6 +327,7 @@ class DropOverlay(
         val styleChanged = style != lastStyle
         lastStyle = style
         if (next != mode) { mode = next; fade.snap(0f) }
+        applyThemeAlpha()
         inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
         applyTargets()
         if (styleChanged) { blobs.forEach { it.snapAll() }; fade.snap(0f) }
@@ -328,6 +365,10 @@ class DropOverlay(
             "tide" -> layoutTide()
             else -> layoutInk()
         }
+        if (!(style == "orb" && bloom())) {
+            val ex = a.x.target + a.w.target / 2; val ey = a.y.target + a.h.target / 2
+            for (e in extras) { e.set(ex, ey, 0f, 0f, 0f); e.feel(320f, 0.7f) }
+        }
         applyPull()
         updateWindow(includeCurrent = true)
     }
@@ -350,6 +391,10 @@ class DropOverlay(
     }
 
     private fun cardTopInk() = top + dp(14f)
+
+    /** Öppen med musik: varje stil har sin egen form. */
+    private fun mediaOpen() = mode == Mode.OPEN && openIsMedia && Hub.currentMedia() != null
+    private fun bloom() = mediaOpen()
 
     private fun layoutInk() {
         when (mode) {
@@ -386,6 +431,13 @@ class DropOverlay(
     }
 
     private fun layoutHalo() {
+        if (mediaOpen()) {
+            val D = dp(256f)
+            a.set(cx - D / 2, top + dp(20f), D, D, D / 2)
+            b.set(cx - dp(13f), cy - dp(8f), dp(26f), dp(26f), dp(13f))
+            neck.set(cx - dp(10f), cy, dp(20f), top + dp(30f) - cy, dp(10f))
+            a.feel(240f, 0.6f); return
+        }
         if (mode != Mode.COMPACT && mode != Mode.SPLIT) { layoutInk(); return }
         val rr = hr + dp(2f)
         a.set(cx - rr, cy - rr, rr * 2, rr * 2, rr)
@@ -409,7 +461,15 @@ class DropOverlay(
                 neck.set(cx - dp(48f), top + dp(2f), dp(96f), dp(13f), dp(6.5f))
                 a.feel(300f, 0.42f); b.feel(280f, 0.42f)
             }
-            else -> layoutInk()
+            else -> {
+                if (mediaOpen()) {
+                    val w = dp(206f); val h = dp(312f)
+                    a.set(cx - w / 2, top + dp(22f), w, h, w / 2)
+                    b.set(cx - dp(13f), cy - dp(8f), dp(26f), dp(26f), dp(13f))
+                    neck.set(cx - dp(9f), cy, dp(18f), top + dp(34f) - cy, dp(9f))
+                    a.feel(230f, 0.5f)
+                } else layoutInk()
+            }
         }
     }
 
@@ -434,7 +494,7 @@ class DropOverlay(
                 a.feel(320f, 0.5f); b.feel(320f, 0.5f)
             }
             Mode.OPEN, Mode.PEEK -> {
-                val oh = openH()
+                val oh = if (mediaOpen()) dp(136f) else openH()
                 a.set(dp(12f), y + h - oh, W - dp(24f), oh, dp(38f))
                 b.set(W / 2 - dp(10f), y + h - dp(20f), dp(20f), dp(20f), dp(10f))
                 neck.set(W / 2 - dp(8f), y + h - dp(18f), dp(16f), dp(16f), dp(8f))
@@ -467,7 +527,31 @@ class DropOverlay(
                 // satelliten släpar efter bollen – som en droppe i en tråd
                 a.feel(k, z); b.feel(k * 0.45f, 0.5f); neck.feel(k * 0.6f, 0.55f)
             }
-            Mode.OPEN, Mode.PEEK -> {
+            Mode.OPEN, Mode.PEEK -> if (bloom()) {
+                // blom: bollen växer och kontrollerna sprutar ut som droppar
+                val B = dp(100f)
+                a.set(orbCx - B / 2, orbCy - B / 2, B, B, B / 2)
+                val up = orbCy > dp(260f)
+                val sx = if (orbRight) -1f else 1f
+                val sy = if (up) -1f else 1f
+                val R = dp(104f)
+                val angs = floatArrayOf(0f, 45f, 90f)
+                val sizes = floatArrayOf(dp(50f), dp(64f), dp(50f))
+                for (i in 0 until 3) {
+                    val ang = Math.toRadians(angs[i].toDouble())
+                    val ex = orbCx + sx * (R * kotlin.math.cos(ang)).toFloat()
+                    val ey = orbCy + sy * (R * kotlin.math.sin(ang)).toFloat()
+                    val sz = sizes[i]
+                    extras[i].set(ex - sz / 2, ey - sz / 2, sz, sz, sz / 2)
+                    extras[i].feel(260f - i * 30f, 0.45f)
+                }
+                val pw = dp(230f); val ph = dp(52f)
+                val px = if (orbRight) orbCx + B / 2 - pw else orbCx - B / 2
+                val py = if (up) orbCy - R - dp(64f) - ph else orbCy + R + dp(64f)
+                b.set(px, py, pw, ph, ph / 2)
+                neck.set(orbCx - dp(8f), orbCy - dp(8f), dp(16f), dp(16f), dp(8f))
+                a.feel(300f, 0.45f); b.feel(220f, 0.5f)
+            } else {
                 val h = openH()
                 val above = by - dp(18f) - h > dp(60f)
                 val cTop = if (above) by - dp(18f) - h else by + s + dp(18f)
@@ -498,7 +582,13 @@ class DropOverlay(
                 neck.set(W - dp(6f), y - dp(100f), dp(14f), dp(200f), dp(6f))
                 a.feel(340f, 0.45f); b.feel(340f, 0.45f)
             }
-            Mode.OPEN, Mode.PEEK -> {
+            Mode.OPEN, Mode.PEEK -> if (mediaOpen()) {
+                val w = dp(168f); val h = dp(392f)
+                a.set(W - w, y - h / 2, w + dp(40f), h, dp(44f))
+                off(b)
+                neck.set(W - dp(6f), y - h / 2 - dp(20f), dp(14f), h + dp(40f), dp(6f))
+                a.feel(240f, 0.55f)
+            } else {
                 val h = openH()
                 a.set(dp(40f), y - h / 2, W, h, dp(38f))
                 off(b)
@@ -545,7 +635,7 @@ class DropOverlay(
         } else {
             touchRegion.setEmpty()
             val grow = if (style == "halo") dp(16f) else dp(8f)
-            for (bl in arrayOf(a, b, neck)) {
+            for (bl in arrayOf(a, b, neck, e1, e2, e3)) {
                 union.set(bl.targetRect(tmp))
                 if (includeCurrent) union.union(bl.rect(tmp))
                 if (union.width() < 1f || union.height() < 1f) continue
@@ -581,7 +671,7 @@ class DropOverlay(
         } else {
             pendingLayout = true
         }
-        goo.invalidate(); content.invalidate()
+        goo.invalidate(); gooRim.invalidate(); content.invalidate()
     }
 
     // ---------- animation ----------
@@ -606,7 +696,7 @@ class DropOverlay(
             if (fade.step(dt, 0.004f)) moving = true
             if (inkCur != inkTarget) { inkCur = lerpColor(inkCur, inkTarget, 0.12f); moving = true }
             if (slosh > 0.1f) { slosh *= 0.94f; moving = true } else slosh = 0f
-            goo.invalidate(); content.invalidate()
+            goo.invalidate(); gooRim.invalidate(); content.invalidate()
             if (moving) {
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
@@ -625,7 +715,7 @@ class DropOverlay(
         Choreographer.getInstance().postFrameCallback(frame)
     }
 
-    private val tick = Runnable { content.invalidate(); if (locked) goo.invalidate(); scheduleTick() }
+    private val tick = Runnable { content.invalidate(); if (locked) { goo.invalidate(); gooRim.invalidate() }; scheduleTick() }
 
     private fun scheduleTick() {
         removeCallbacks(tick)
@@ -674,9 +764,19 @@ class DropOverlay(
         val media = Hub.currentMedia()
         val live = Hub.currentLives().lastOrNull()
         val compact = mode == Mode.COMPACT
+        if (theme != "ink") { gloss(c, rA, al); if (mode == Mode.SPLIT) gloss(c, rB, al) }
         when (mode) {
             Mode.OPEN -> {
-                if (openIsMedia && media != null) cardMedia(c, rA, media, al) else if (live != null) cardLive(c, rA, live, al)
+                if (openIsMedia && media != null) {
+                    when (style) {
+                        "halo" -> discMedia(c, rA, media, al)
+                        "pearls" -> capsuleMedia(c, rA, media, al)
+                        "orb" -> bloomMedia(c, rA, rB, media, al)
+                        "edge" -> sheetMedia(c, rA, media, al)
+                        "tide" -> tideMedia(c, rA, media, al)
+                        else -> cardMedia(c, rA, media, al)
+                    }
+                } else if (live != null) cardLive(c, rA, live, al)
                 return
             }
             Mode.PEEK -> { Hub.peek?.let { cardPeek(c, rA, it, al) }; return }
@@ -708,6 +808,149 @@ class DropOverlay(
                 if (!compact && live != null) chipLive(c, rB, live, al)
             }
         }
+    }
+
+    /** Glans: ett mjukt ljusband överst, som på en glasyta. */
+    private fun gloss(c: Canvas, r: RectF, al: Float) {
+        if (r.width() < dp(20f) || r.height() < dp(20f)) return
+        val rad = min(r.width(), r.height()) / 2f
+        c.save()
+        path.reset(); path.addRoundRect(r, min(rad, dp(44f)), min(rad, dp(44f)), Path.Direction.CW); c.clipPath(path)
+        val gh = min(r.height() * 0.45f, dp(40f))
+        fill.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.top + gh,
+            fadeC(0x4DFFFFFF, al), 0x00FFFFFF, Shader.TileMode.CLAMP)
+        r2.set(r.left + r.width() * 0.08f, r.top + dp(1.5f), r.right - r.width() * 0.08f, r.top + gh)
+        c.drawRoundRect(r2, gh, gh, fill)
+        fill.shader = null
+        c.restore()
+    }
+
+    private fun circleBtn(c: Canvas, rr: RectF, x: Float, y: Float, rad: Float, color: Int) {
+        rr.set(x - rad, y - rad, x + rad, y + rad)
+        fill.color = color; c.drawOval(rr, fill)
+    }
+
+    private fun playGlyph(c: Canvas, x: Float, y: Float, s: Float, playing: Boolean, color: Int) {
+        fill.color = color
+        if (playing) {
+            c.drawRoundRect(x - s * 0.5f, y - s * 0.55f, x - s * 0.15f, y + s * 0.55f, s * 0.1f, s * 0.1f, fill)
+            c.drawRoundRect(x + s * 0.15f, y - s * 0.55f, x + s * 0.5f, y + s * 0.55f, s * 0.1f, s * 0.1f, fill)
+        } else {
+            path.reset(); path.moveTo(x - s * 0.35f, y - s * 0.6f); path.lineTo(x + s * 0.6f, y); path.lineTo(x - s * 0.35f, y + s * 0.6f); path.close()
+            c.drawPath(path, fill)
+        }
+    }
+
+    /** Tre kontroller i rad med valfri mittpunkt och avstånd. */
+    private fun controlsRow(c: Canvas, mx: Float, y: Float, gap: Float, m: MediaInfo, al: Float, small: Float = dp(22f), big: Float = dp(28f)) {
+        circleBtn(c, btnPrev, mx - gap, y, small, fadeC(0x24FFFFFF, al))
+        circleBtn(c, btnNext, mx + gap, y, small, fadeC(0x24FFFFFF, al))
+        circleBtn(c, btnPlay, mx, y, big, fadeC(Color.WHITE, al))
+        skipGlyph(c, mx - gap, y, small * 0.4f, false, fadeC(Color.WHITE, al))
+        skipGlyph(c, mx + gap, y, small * 0.4f, true, fadeC(Color.WHITE, al))
+        playGlyph(c, mx, y, big * 0.42f, m.playing, fadeC(0xFF0B0D12.toInt(), al))
+    }
+
+    private fun centerText(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, face: Typeface, maxW: Float, al: Float) {
+        tp.textSize = sp(size); tp.typeface = face
+        val t = TextUtils.ellipsize(s, tp, maxW, TextUtils.TruncateAt.END).toString()
+        text(c, t, x - textW(t, size, face) / 2, y, size, color, face, maxW + dp(4f), al)
+    }
+
+    /** Halo öppen: en rund urtavla med förloppsringen runt kanten. */
+    private fun discMedia(c: Canvas, r: RectF, m: MediaInfo, al: Float) {
+        val mx = r.centerX()
+        fill.style = Paint.Style.STROKE; fill.strokeCap = Paint.Cap.ROUND; fill.strokeWidth = dp(5f)
+        r2.set(r); r2.inset(dp(9f), dp(9f))
+        fill.color = fadeC(0x26FFFFFF, al); c.drawOval(r2, fill)
+        fill.color = fadeC(m.accent, al)
+        val f = if (m.durationMs > 0) m.position().toFloat() / m.durationMs else 0f
+        c.drawArc(r2, -90f, 360f * f.coerceIn(0.01f, 1f), false, fill)
+        fill.style = Paint.Style.FILL
+        val ad = dp(92f)
+        art(c, m.art, RectF(mx - ad / 2, r.top + dp(30f), mx + ad / 2, r.top + dp(30f) + ad), ad / 2, m.accent, al)
+        centerText(c, m.title, mx, r.top + dp(146f), 16f, Color.WHITE, bold, dp(180f), al)
+        centerText(c, m.artist, mx, r.top + dp(166f), 12f, 0xB3FFFFFF.toInt(), regular, dp(160f), al)
+        controlsRow(c, mx, r.top + dp(206f), dp(60f), m, al, dp(20f), dp(26f))
+    }
+
+    /** Pärlband öppen: pärlan sträcks ut till en hög kapsel. */
+    private fun capsuleMedia(c: Canvas, r: RectF, m: MediaInfo, al: Float) {
+        val mx = r.centerX()
+        val ad = dp(120f)
+        art(c, m.art, RectF(mx - ad / 2, r.top + dp(22f), mx + ad / 2, r.top + dp(22f) + ad), ad / 2, m.accent, al)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(3f); fill.strokeCap = Paint.Cap.ROUND
+        r2.set(mx - ad / 2 - dp(6f), r.top + dp(16f), mx + ad / 2 + dp(6f), r.top + dp(28f) + ad)
+        fill.color = fadeC(0x26FFFFFF, al); c.drawOval(r2, fill)
+        fill.color = fadeC(m.accent, al)
+        val f = if (m.durationMs > 0) m.position().toFloat() / m.durationMs else 0f
+        c.drawArc(r2, -90f, 360f * f.coerceIn(0.01f, 1f), false, fill)
+        fill.style = Paint.Style.FILL
+        centerText(c, m.title, mx, r.top + dp(178f), 16f, Color.WHITE, bold, r.width() - dp(36f), al)
+        centerText(c, m.artist, mx, r.top + dp(198f), 12f, 0xB3FFFFFF.toInt(), regular, r.width() - dp(44f), al)
+        centerText(c, Fmt.dur(m.position()), mx, r.top + dp(222f), 11f, 0x99FFFFFF.toInt(), regular, dp(80f), al)
+        controlsRow(c, mx, r.top + dp(262f), dp(58f), m, al, dp(20f), dp(26f))
+    }
+
+    /** Tumboll öppen: bollen visar omslaget, kontrollerna är egna droppar. */
+    private fun bloomMedia(c: Canvas, ball: RectF, pill: RectF, m: MediaInfo, al: Float) {
+        r2.set(ball); r2.inset(dp(6f), dp(6f))
+        art(c, m.art, RectF(r2), r2.width() / 2, m.accent, al)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(3.5f); fill.strokeCap = Paint.Cap.ROUND
+        r2.set(ball); r2.inset(dp(2f), dp(2f))
+        fill.color = fadeC(m.accent, al)
+        val f = if (m.durationMs > 0) m.position().toFloat() / m.durationMs else 0f
+        c.drawArc(r2, -90f, 360f * f.coerceIn(0.01f, 1f), false, fill)
+        fill.style = Paint.Style.FILL
+        e1.rect(btnNext); e2.rect(btnPlay); e3.rect(btnPrev)
+        if (btnPlay.width() > dp(20f)) {
+            fill.color = fadeC(Color.WHITE, al * 0.95f)
+            r2.set(btnPlay); r2.inset(dp(5f), dp(5f)); c.drawOval(r2, fill)
+            playGlyph(c, btnPlay.centerX(), btnPlay.centerY(), btnPlay.width() * 0.17f, m.playing, fadeC(0xFF0B0D12.toInt(), al))
+            skipGlyph(c, btnNext.centerX(), btnNext.centerY(), btnNext.width() * 0.17f, true, fadeC(Color.WHITE, al))
+            skipGlyph(c, btnPrev.centerX(), btnPrev.centerY(), btnPrev.width() * 0.17f, false, fadeC(Color.WHITE, al))
+        }
+        if (pill.width() > dp(60f)) {
+            text(c, m.title, pill.left + dp(20f), pill.top + sp(22f), 14f, Color.WHITE, bold, pill.width() - dp(40f), al)
+            text(c, m.artist, pill.left + dp(20f), pill.top + sp(39f), 11f, 0xB3FFFFFF.toInt(), regular, pill.width() - dp(40f), al)
+        }
+    }
+
+    /** Kantflöde öppen: en hög sidopanel med lodräta kontroller och en lodrät vätskemätare. */
+    private fun sheetMedia(c: Canvas, r: RectF, m: MediaInfo, al: Float) {
+        val left = r.left; val vis = screenW - left
+        val mx = left + vis / 2 + dp(4f)
+        val ad = dp(100f)
+        art(c, m.art, RectF(mx - ad / 2, r.top + dp(24f), mx + ad / 2, r.top + dp(24f) + ad), dp(30f), m.accent, al)
+        centerText(c, m.title, mx, r.top + dp(152f), 14f, Color.WHITE, bold, vis - dp(40f), al)
+        centerText(c, m.artist, mx, r.top + dp(170f), 11f, 0xB3FFFFFF.toInt(), regular, vis - dp(44f), al)
+        val bx = left + dp(14f); val t0 = r.top + dp(36f); val t1 = r.bottom - dp(36f)
+        r2.set(bx, t0, bx + dp(6f), t1)
+        fill.color = fadeC(0x26FFFFFF, al); c.drawRoundRect(r2, dp(3f), dp(3f), fill)
+        val f = if (m.durationMs > 0) m.position().toFloat() / m.durationMs else 0f
+        r2.top = t1 - (t1 - t0) * f.coerceIn(0f, 1f)
+        fill.color = fadeC(m.accent, al); c.drawRoundRect(r2, dp(3f), dp(3f), fill)
+        circleBtn(c, btnPrev, mx, r.top + dp(222f), dp(24f), fadeC(0x24FFFFFF, al))
+        circleBtn(c, btnPlay, mx, r.top + dp(286f), dp(32f), fadeC(Color.WHITE, al))
+        circleBtn(c, btnNext, mx, r.top + dp(350f), dp(24f), fadeC(0x24FFFFFF, al))
+        skipGlyph(c, mx, r.top + dp(222f), dp(9f), false, fadeC(Color.WHITE, al))
+        playGlyph(c, mx, r.top + dp(286f), dp(13f), m.playing, fadeC(0xFF0B0D12.toInt(), al))
+        skipGlyph(c, mx, r.top + dp(350f), dp(9f), true, fadeC(Color.WHITE, al))
+    }
+
+    /** Tidvatten öppen: bred bas där vätskan fyller hela kortet. */
+    private fun tideMedia(c: Canvas, r: RectF, m: MediaInfo, al: Float) {
+        tideFill(c, r, m, null, al)
+        val ad = dp(76f)
+        val ar = RectF(r.left + dp(18f), r.centerY() - ad / 2, r.left + dp(18f) + ad, r.centerY() + ad / 2)
+        art(c, m.art, ar, dp(24f), m.accent, al)
+        val cx0 = r.right - dp(110f)
+        controlsRow(c, cx0, r.centerY(), dp(56f), m, al, dp(20f), dp(26f))
+        val tx = ar.right + dp(14f)
+        val tw = (cx0 - dp(82f)) - tx
+        text(c, m.title, tx, r.centerY() - sp(6f), 16f, Color.WHITE, bold, tw, al)
+        text(c, m.artist, tx, r.centerY() + sp(12f), 12f, 0xB3FFFFFF.toInt(), regular, tw, al)
+        text(c, Fmt.dur(m.position()) + " / " + Fmt.dur(m.durationMs), tx, r.centerY() + sp(30f), 11f, 0x99FFFFFF.toInt(), regular, tw, al)
     }
 
     /** Pärlband: omslag/ikon i en pärla med en förloppsring runt. */
@@ -1195,8 +1438,11 @@ class DropOverlay(
                 }
             }
             Mode.OPEN -> {
-                if (!hitA) { setMode(collapsedMode()); return }
                 val m = Hub.currentMedia()
+                val onBtn = openIsMedia && m != null && listOf(btnPlay, btnPrev, btnNext).any {
+                    RectF(it).apply { inset(-dp(8f), -dp(8f)) }.contains(x, y)
+                }
+                if (!hitA && !onBtn && !(style == "orb" && hitB)) { setMode(collapsedMode()); return }
                 val tc = m?.controller?.transportControls
                 val slop = dp(8f)
                 fun RectF.hit() = RectF(this).apply { inset(-slop, -slop) }.contains(x, y)

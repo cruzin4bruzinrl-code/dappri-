@@ -130,6 +130,7 @@ object Hub {
         android.util.Log.e("dappri", where, e)
     }
     var style = "ink"
+    var theme = "liquid"
     var peek: PeekInfo? = null
     var peekOn = true
     private var demoPlaying = true

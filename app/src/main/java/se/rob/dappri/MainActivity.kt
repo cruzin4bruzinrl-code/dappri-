@@ -122,6 +122,35 @@ class MainActivity : Activity() {
         }
         col.addView(group, lp(top = 12))
 
+        val themes = listOf(
+            "liquid" to "Flytande glas – tonad vätska med ljuskant",
+            "frost" to "Frostat glas – mjölkigt glas med ljuskant",
+            "ink" to "Bläck – helsvart vätska",
+        )
+        val curTheme = prefs.getString("theme", "liquid")
+        val tgroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = round(0xFF17171F.toInt())
+        }
+        tgroup.addView(label("Utseende", 17f, Color.WHITE, true).apply { setPadding(dp(4), dp(6), 0, dp(4)) })
+        themes.forEachIndexed { i, (key, name) ->
+            val rb = RadioButton(this).apply {
+                id = 200 + i; text = name; textSize = 15f; setTextColor(Color.WHITE)
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF7DD3FC.toInt())
+                minHeight = dp(48)
+            }
+            tgroup.addView(rb)
+            if (key == curTheme) rb.isChecked = true
+        }
+        tgroup.setOnCheckedChangeListener { _, id ->
+            val key = themes.getOrNull(id - 200)?.first ?: return@setOnCheckedChangeListener
+            prefs.edit().putString("theme", key).apply()
+            Hub.theme = key
+            Hub.changed()
+        }
+        col.addView(tgroup, lp(top = 12))
+
         val peekSw = Switch(this).apply {
             text = "Notisdroppar – nya notiser och samtal tittar fram i droppen"
             setTextColor(Color.WHITE)

@@ -11,7 +11,7 @@ import java.net.URL
 
 /** Hämtar nya versioner från GitHub Releases och installerar dem. */
 object Updater {
-    const val REPO = "cruzin4bruzinrl-code/dappri"
+    const val REPO = "cruzin4bruzinrl-code/dappri-"
     const val KEY = "dappri-update"
     const val ACTION_STATUS = "se.rob.dappri.INSTALL_STATUS"
     const val ACTION_UPDATE = "se.rob.dappri.UPDATE"

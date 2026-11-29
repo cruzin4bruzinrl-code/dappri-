@@ -60,7 +60,9 @@ class DropService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        Hub.demo = getSharedPreferences("dappri", MODE_PRIVATE).getBoolean("demo", false)
+        val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
+        Hub.demo = prefs.getBoolean("demo", false)
+        Hub.style = prefs.getString("style", "ink") ?: "ink"
         val wm = getSystemService(WindowManager::class.java)
         overlay = DropOverlay(this, wm, this).also { it.attach() }
         val f = IntentFilter().apply {

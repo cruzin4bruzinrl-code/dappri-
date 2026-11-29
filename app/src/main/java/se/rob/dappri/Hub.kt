@@ -104,6 +104,7 @@ object Hub {
     val lives = LinkedHashMap<String, LiveInfo>()
 
     var demo = false
+    var style = "ink"
     private var demoPlaying = true
     private var demoPos = 92_000L
     private var demoAt = SystemClock.elapsedRealtime()

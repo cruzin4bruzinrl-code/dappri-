@@ -16,6 +16,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -83,6 +85,39 @@ class MainActivity : Activity() {
             }
         }
         col.addView(demo, lp(top = 12))
+
+        val styles = listOf(
+            "ink" to "Bläck – droppar ur kamerahålet",
+            "halo" to "Halo – ljusring runt kameran som visar förloppet",
+            "orb" to "Tumboll – flytande vätskeboll nere till höger",
+            "edge" to "Kantflöde – vätskebulor ur högerkanten",
+        )
+        val current = prefs.getString("style", "ink")
+        val group = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = round(0xFF17171F.toInt())
+        }
+        group.addView(label("Stil", 17f, Color.WHITE, true).apply { setPadding(dp(4), dp(6), 0, dp(4)) })
+        styles.forEachIndexed { i, (key, name) ->
+            val rb = RadioButton(this).apply {
+                id = 100 + i
+                text = name
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF7DD3FC.toInt())
+                minHeight = dp(48)
+            }
+            group.addView(rb)
+            if (key == current) rb.isChecked = true
+        }
+        group.setOnCheckedChangeListener { _, id ->
+            val key = styles.getOrNull(id - 100)?.first ?: return@setOnCheckedChangeListener
+            prefs.edit().putString("style", key).apply()
+            Hub.style = key
+            Hub.changed()
+        }
+        col.addView(group, lp(top = 12))
 
         updateText = label("Version v${BuildConfig.VERSION_CODE}", 14f, 0xB3FFFFFF.toInt(), false)
         val upd = LinearLayout(this).apply {

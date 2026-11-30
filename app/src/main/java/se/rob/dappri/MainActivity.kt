@@ -284,7 +284,7 @@ class MainActivity : Activity() {
             val blur = try { getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled } catch (e: Throwable) { false }
             val off = Settings.Global.getInt(contentResolver, "disable_window_blurs", 0) == 1
             val sz = when { !Sz.running() -> "Shizuku: inte igång"; !Sz.granted() -> "Shizuku: igång, inte tillåten"; else -> "Shizuku: kopplad" }
-            frostState.text = sz + "\nSuddning i systemet: " + (if (blur) "PÅ – glaset är aktivt" else if (Hub.semOk) "Samsungs egen suddning används" else "AV") +
+            frostState.text = sz + "\nSuddning i systemet: " + (if (blur) "PÅ – glaset är aktivt" else if (Hub.semOk) "Samsungs egen suddning används" else "AV – glasreflexer används") +
                 (if (blur || Hub.semOk) "" else if (off) "\nTryck på Koppla med Shizuku så slås den på." else
                     "\nStäng av Energisparläge och Minska genomskinlighet och oskärpa (Tillgänglighet › Synlighetsförbättringar). Är den ändå AV har Samsung låst den i telefonen.") +
                 (if (Hub.frostInfo != "-") "\n(${Hub.frostInfo})" else "")
@@ -358,7 +358,7 @@ class MainActivity : Activity() {
             "Tips\n" +
                 "• Grått och låst? Appinfo › ⋮ › Tillåt begränsade inställningar, och försök igen.\n" +
                 "• Stäng av Samsungs egen Now Bar i Inställningar (sök \"Now bar\") så krockar de inte.\n" +
-                "• Tryck på droppen för att öppna. Svep ner på den för notiser. Håll inne för att öppna appen.",
+                "• Tryck på droppen för att öppna. Svep ner på den för Samsungs notispanel. Siffran visar bara nya notiser. Håll inne för att öppna appen.",
             13f, 0x99FFFFFF.toInt(), false,
         ).apply { setLineSpacing(0f, 1.35f) }, lp(top = 22))
 

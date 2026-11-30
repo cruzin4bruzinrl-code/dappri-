@@ -230,6 +230,14 @@ class DropOverlay(
                     else -> p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, topC, botC, Shader.TileMode.CLAMP)
                 }
                 c.drawRoundRect(r, rad, rad, p)
+                // glasreflex: mjukt ljus överst i formen
+                if (!rim && !shadow && bl !== hole && cfg.frost > 0 && r.height() > dp(10f)) {
+                    val k = cfg.frost / 100f
+                    val hiA = ((if (lightUi && cfg.tone == "neutral") 0.55f else 0.16f) * k * 255).toInt()
+                    p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.top + r.height() * 0.55f,
+                        Color.argb(hiA, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+                    c.drawRoundRect(r, rad, rad, p)
+                }
             }
             p.shader = null
         }
@@ -469,6 +477,7 @@ class DropOverlay(
     fun setEnv(shade: Boolean, full: Boolean, ime: Boolean) {
         if (shade == envShade && full == envFull && ime == envIme) return
         envShade = shade; envFull = full; envIme = ime
+        if (shade) Hub.markSeen()
         refresh()
     }
 
@@ -497,7 +506,10 @@ class DropOverlay(
 
     private var openInbox = false
     private fun acts() = (if (Hub.currentMedia() != null) 1 else 0) + (if (Hub.currentLives().isNotEmpty()) 1 else 0)
-    private fun inboxOnly() = acts() == 0 && Hub.inboxList().isNotEmpty()
+    private fun inboxOnly() = acts() == 0 && Hub.unreadList().isNotEmpty()
+    private var showHist = false
+    private var inboxShowing = false
+    private fun listNow() = if (showHist) Hub.historyList() else Hub.inboxList()
 
     private fun collapsedMode(): Mode {
         val count = acts() + (if (inboxOnly()) 1 else 0)
@@ -518,7 +530,7 @@ class DropOverlay(
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN
             peek != null && (peek.call || (!suppressed() && !sleeping())) -> Mode.PEEK
             suppressed() -> Mode.HIDDEN
-            mode == Mode.OPEN && openInbox && Hub.inboxList().isNotEmpty() -> Mode.OPEN
+            mode == Mode.OPEN && openInbox && (showHist || Hub.inboxList().isNotEmpty()) -> Mode.OPEN
             mode == Mode.OPEN && !openInbox && ((openIsMedia && media != null) || (!openIsMedia && lives.isNotEmpty())) -> Mode.OPEN
             else -> collapsedMode()
         }
@@ -584,6 +596,9 @@ class DropOverlay(
     }
 
     private fun applyTargets() {
+        val nowInbox = mode == Mode.OPEN && openInbox
+        if (inboxShowing && !nowInbox) { Hub.markSeen(); showHist = false; inboxScroll = 0f }
+        inboxShowing = nowInbox
         when (style) {
             "halo" -> layoutHalo()
             "orb" -> layoutOrb()
@@ -657,7 +672,7 @@ class DropOverlay(
     private val ox get() = dp(Hub.cfg.offX.toFloat())
     private val oy get() = dp(Hub.cfg.offY.toFloat())
     private fun islandL() = dp(118f) * sc * wf
-    private fun badgeRoom() = if (Hub.inboxList().isNotEmpty() && acts() > 0) dp(30f) else 0f
+    private fun badgeRoom() = if (Hub.unreadList().isNotEmpty() && acts() > 0) dp(30f) else 0f
     private fun islandR(split: Boolean) = (if (split) dp(100f) else dp(44f)) * sc * wf + badgeRoom()
 
     private fun layoutInk() {
@@ -2067,6 +2082,7 @@ class DropOverlay(
 
     private val btnBadge = RectF()
     private val btnClear = RectF()
+    private val btnHist = RectF()
     private val rowRects = mutableListOf<RectF>()
     private val rowKeys = mutableListOf<String>()
     private var swipeKey: String? = null
@@ -2094,8 +2110,8 @@ class DropOverlay(
     }
 
     private fun badge(c: Canvas, r: RectF, al: Float) {
-        val n = Hub.inboxList().size
-        if (n == 0 || r.width() < dp(8f)) return
+        val n = Hub.unreadList().size
+        if (n == 0 || r.width() < dp(8f)) { btnBadge.setEmpty(); return }
         val p = badgeSpot(r)
         val t = if (n > 99) "99+" else n.toString()
         val w = max(dp(22f), textW(t, 11f, bold) + dp(12f)); val h = dp(20f)
@@ -2106,7 +2122,7 @@ class DropOverlay(
 
     /** Bara notiser, inga aktiviteter: varje stil visar klocka och antal i sin egen form. */
     private fun inboxMini(c: Canvas, r: RectF, al: Float) {
-        val list = Hub.inboxList()
+        val list = Hub.unreadList()
         val n = list.size
         val t = if (n > 99) "99+" else n.toString()
         fun bellCount(x: Float, y: Float, size: Float = 11.5f) {
@@ -2224,7 +2240,10 @@ class DropOverlay(
         override fun run() {
             val now = SystemClock.uptimeMillis()
             val done = pendingGone.filter { now - it.value >= GONE_MS + SHRINK_MS }.keys.toList()
-            done.forEach { k -> pendingGone.remove(k); goneFrom.remove(k); Hub.cancelFn?.invoke(k) }
+            done.forEach { k ->
+                pendingGone.remove(k); goneFrom.remove(k)
+                if (Hub.inbox.containsKey(k)) Hub.cancelFn?.invoke(k) else { Hub.history.remove(k); Hub.removedAt.remove(k); Hub.changed() }
+            }
             if (done.isNotEmpty()) { applyTargets(); kick() }
             if (pendingGone.isNotEmpty()) postDelayed(this, 60)
             content.invalidate()
@@ -2271,7 +2290,7 @@ class DropOverlay(
 
     private fun inboxContentH(target: Boolean): Float {
         val now = SystemClock.uptimeMillis()
-        return Hub.inboxList().sumOf { rowH(it, target, now).toDouble() }.toFloat()
+        return listNow().sumOf { rowH(it, target, now).toDouble() }.toFloat()
     }
 
     private fun inboxViewport(contentH: Float): Float =
@@ -2279,13 +2298,22 @@ class DropOverlay(
 
     /** Dapprins notislista: tryck för att fälla ut, svep för att ta bort (med ångra). */
     private fun cardInbox(c: Canvas, r: RectF, al: Float) {
-        val list = Hub.inboxList()
-        val shown = list.size - pendingGone.size
-        text(c, "Notiser", r.left + dp(20f), r.top + dp(18f) + sp(11f), 16f, Color.WHITE, bold, dp(120f), al)
-        text(c, shown.coerceAtLeast(0).toString(), r.left + dp(20f) + textW("Notiser", 16f, bold) + dp(8f), r.top + dp(18f) + sp(11f), 13f, 0x88FFFFFF.toInt(), bold, dp(40f), al)
-        btnClear.set(r.right - dp(16f) - dp(100f), r.top + dp(10f), r.right - dp(16f), r.top + dp(42f))
-        fill.color = fadeC(0x1FFFFFFF, al); c.drawRoundRect(btnClear, dp(16f), dp(16f), fill)
-        centerText(c, "Rensa alla", btnClear.centerX(), btnClear.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, dp(90f), al)
+        val list = listNow()
+        val shown = list.count { it.key !in pendingGone }
+        val head = if (showHist) "Historik" else "Notiser"
+        text(c, head, r.left + dp(20f), r.top + dp(18f) + sp(11f), 16f, Color.WHITE, bold, dp(120f), al)
+        text(c, shown.toString(), r.left + dp(20f) + textW(head, 16f, bold) + dp(8f), r.top + dp(18f) + sp(11f), 13f, 0x88FFFFFF.toInt(), bold, dp(40f), al)
+        btnClear.set(r.right - dp(16f) - dp(84f), r.top + dp(10f), r.right - dp(16f), r.top + dp(42f))
+        btnHist.set(btnClear.left - dp(8f) - dp(84f), btnClear.top, btnClear.left - dp(8f), btnClear.bottom)
+        fill.color = fadeC(0x1FFFFFFF, al)
+        if (list.isNotEmpty()) {
+            c.drawRoundRect(btnClear, dp(16f), dp(16f), fill)
+            centerText(c, if (showHist) "Töm" else "Rensa alla", btnClear.centerX(), btnClear.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, dp(80f), al)
+        }
+        c.drawRoundRect(btnHist, dp(16f), dp(16f), fill)
+        centerText(c, if (showHist) "Notiser" else "Historik", btnHist.centerX(), btnHist.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, dp(80f), al)
+        if (list.isEmpty()) centerText(c, if (showHist) "Inget borttaget det senaste dygnet" else "Inga notiser",
+            r.centerX(), r.top + dp(52f) + ROW / 2 + sp(4f), 13f, 0x88FFFFFF.toInt(), regular, r.width() - dp(32f), al)
         rowRects.clear(); rowKeys.clear(); undoRects.clear(); expActs.clear()
         val now = SystemClock.uptimeMillis()
         val listTop = r.top + dp(52f)
@@ -2330,6 +2358,7 @@ class DropOverlay(
         val exp = if (p.key == expandedKey) expandSpring.value.coerceIn(0f, 1f) else 0f
         fill.color = fadeC(if (exp > 0f) 0xFF2E2E33.toInt() else 0xFF26262A.toInt(), al); c.drawRoundRect(rr, dp(18f), dp(18f), fill)
         avatarIn(c, p, rr.left + dp(30f), rr.top + dp(27f), dp(17f), al)
+        if (!showHist && p.key !in Hub.seen) { fill.color = fadeC(0xFF60A5FA.toInt(), al); c.drawCircle(rr.left + dp(9f), rr.top + dp(27f), dp(3.5f), fill) }
         val tx = rr.left + dp(56f); val tw = rr.right - dp(14f) - tx
         val tm = rel(p.time)
         text(c, tm, rr.right - dp(14f), rr.top + dp(9f) + sp(10f), 10.5f, 0x77FFFFFF.toInt(), regular, dp(56f), al, alignRight = true)
@@ -2400,6 +2429,17 @@ class DropOverlay(
             hap(HapticFeedbackConstants.CONTEXT_CLICK); applyTargets(); kick(); content.invalidate(); return
         }
         expActs.firstOrNull { RectF(it.first).apply { inset(-dp(4f), -dp(4f)) }.contains(x, y) }?.let { it.second(); content.invalidate(); return }
+        if (btnHist.contains(x, y)) {
+            hap(HapticFeedbackConstants.CONTEXT_CLICK)
+            showHist = !showHist; inboxScroll = 0f; expandedKey = null; expandSpring.snap(0f)
+            pendingGone.clear(); goneFrom.clear()
+            applyTargets(); kick(); content.invalidate(); return
+        }
+        if (btnClear.contains(x, y) && showHist) {
+            hap(HapticFeedbackConstants.CONFIRM)
+            Hub.history.clear(); Hub.removedAt.clear(); pendingGone.clear(); goneFrom.clear()
+            applyTargets(); kick(); content.invalidate(); return
+        }
         if (btnClear.contains(x, y)) {
             hap(HapticFeedbackConstants.CONFIRM)
             Hub.inboxList().map { it.key }.forEach { Hub.cancelFn?.invoke(it) }
@@ -2416,7 +2456,7 @@ class DropOverlay(
                 expandedKey = key; expandSpring.snap(0f); expandSpring.target = 1f
                 // se till att den utfällda raden syns
                 var top = 0f
-                for (p in Hub.inboxList()) { if (p.key == key) break; top += rowH(p, true, SystemClock.uptimeMillis()) }
+                for (p in listNow()) { if (p.key == key) break; top += rowH(p, true, SystemClock.uptimeMillis()) }
                 inboxScroll = min(inboxScroll, top)
             }
             applyTargets(); kick(); return

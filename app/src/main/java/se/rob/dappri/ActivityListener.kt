@@ -61,6 +61,7 @@ class ActivityListener : NotificationListenerService() {
         Hub.inbox.clear()
         Hub.cancelFn = { k -> try { cancelNotification(k) } catch (e: Exception) { } }
         try { activeNotifications?.forEach { consider(it); toInbox(it) } } catch (e: Exception) { }
+        Hub.markSeen()
         Hub.changed()
     }
 
@@ -132,7 +133,8 @@ class ActivityListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         var changed = Hub.lives.remove(sbn.key) != null
         if (Hub.removePeek(sbn.key)) changed = true
-        if (Hub.inbox.remove(sbn.key) != null) changed = true
+        Hub.inbox.remove(sbn.key)?.let { Hub.toHistory(it); changed = true }
+        Hub.seen.remove(sbn.key)
         if (changed) Hub.changed()
     }
 
@@ -240,6 +242,8 @@ class ActivityListener : NotificationListenerService() {
         val dr = large ?: try { n.smallIcon?.loadDrawable(this) } catch (e: Exception) { null }
         val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
         Hub.inbox.remove(sbn.key)
+        Hub.history.remove(sbn.key); Hub.removedAt.remove(sbn.key)
+        if (n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) Hub.seen.remove(sbn.key)
         Hub.inbox[sbn.key] = PeekInfo(
             sbn.key, appLabel(pkg), title,
             (ex.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().replace('\n', ' '),

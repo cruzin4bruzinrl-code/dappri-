@@ -243,6 +243,24 @@ object Hub {
     val inbox = LinkedHashMap<String, PeekInfo>()
     var cancelFn: ((String) -> Unit)? = null
     fun inboxList(): List<PeekInfo> = if (cfg.inbox) inbox.values.reversed() else emptyList()
+
+    /** Sedda notiser: öppnad panel eller dapprins lista räknas som läst. */
+    val seen = HashSet<String>()
+    fun unreadList(): List<PeekInfo> = inboxList().filter { it.key !in seen }
+    fun markSeen() { seen.addAll(inbox.keys); seen.retainAll(inbox.keys) }
+
+    /** Historik: borttagna notiser sparas i ett dygn. */
+    val history = LinkedHashMap<String, PeekInfo>()
+    val removedAt = HashMap<String, Long>()
+    fun historyList(): List<PeekInfo> {
+        val cut = System.currentTimeMillis() - 24 * 3600_000L
+        removedAt.filterValues { it < cut }.keys.toList().forEach { history.remove(it); removedAt.remove(it) }
+        return history.values.reversed()
+    }
+    fun toHistory(p: PeekInfo) {
+        history.remove(p.key); history[p.key] = p; removedAt[p.key] = System.currentTimeMillis()
+        while (history.size > 120) { val k = history.keys.first(); history.remove(k); removedAt.remove(k) }
+    }
     var peekOn = true
     private var demoPlaying = true
     private var demoPos = 92_000L

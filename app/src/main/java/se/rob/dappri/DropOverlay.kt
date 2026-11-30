@@ -274,7 +274,7 @@ class DropOverlay(
         for (bl in blobs) {
             if (bl === hole || bl === neck) continue
             val v = semViews.getOrPut(bl) {
-                View(ctx).also { addView(it, 0, LayoutParams(1, 1)) }
+                View(context).also { addView(it, 0, LayoutParams(1, 1)) }
             }
             bl.rect(fr)
             if (fr.width() < 3f || fr.height() < 3f) { if (v.visibility != View.GONE) v.visibility = View.GONE; continue }

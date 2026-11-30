@@ -256,13 +256,59 @@ class MainActivity : Activity() {
                 Settings.Global.putInt(contentResolver, "heads_up_notifications_enabled", if (headsUpOn()) 0 else 1)
                 showPop()
             } catch (e: SecurityException) {
+              if (Sz.granted()) {
+                popState.text = "Ger behörighet via Shizuku…"
+                Thread {
+                    try { Sz.setup(packageName) } catch (x: Throwable) { }
+                    runOnUiThread {
+                        try { Settings.Global.putInt(contentResolver, "heads_up_notifications_enabled", if (headsUpOn()) 0 else 1); showPop() }
+                        catch (x: Throwable) { popState.text = "Gick inte via Shizuku: ${x.message}" }
+                    }
+                }.start()
+              } else {
                 val cm = getSystemService(android.content.ClipboardManager::class.java)
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
-                popState.text = "dappri behöver en engångsbehörighet. Kommandot är kopierat – kör det en gång via adb (t.ex. från Termux), tryck sedan här igen:\n\n$cmd"
+                popState.text = "dappri behöver en engångsbehörighet. Kommandot är kopierat – kör det en gång via adb (t.ex. från Termux), tryck sedan här igen:\n\n$cmd\n\nEnklare: koppla Shizuku under Frostat glas nedan."
+              }
             }
         }
         sPop.addView(popBtn!!, lp(top = 6))
         showPop()
+
+        // ---- Frostat glas via Shizuku ----
+        val sFrost = section("Frostat glas")
+        sFrost.addView(label("Riktig suddning av det som ligger bakom droppen och korten. Kräver Shizuku en gång, sedan sköter dappri resten.", 13f, 0xB3FFFFFF.toInt(), false).apply { setPadding(0, dp(8), 0, dp(4)) })
+        val frostState = label("", 13f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, dp(6)) }
+        sFrost.addView(frostState)
+        showFrost = {
+            val blur = try { getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled } catch (e: Throwable) { false }
+            val off = Settings.Global.getInt(contentResolver, "disable_window_blurs", 0) == 1
+            val sz = when { !Sz.running() -> "Shizuku: inte igång"; !Sz.granted() -> "Shizuku: igång, inte tillåten"; else -> "Shizuku: kopplad" }
+            frostState.text = sz + "\nSuddning i systemet: " + (if (blur) "PÅ – glaset är aktivt" else "AV") +
+                (if (blur) "" else if (off) "\nTryck på Koppla med Shizuku så slås den på." else
+                    "\nStäng av Energisparläge och Minska genomskinlighet och oskärpa (Tillgänglighet › Synlighetsförbättringar). Är den ändå AV har Samsung låst den i telefonen.") +
+                (if (Hub.frostInfo != "-") "\n(${Hub.frostInfo})" else "")
+        }
+        fun runSetup() {
+            frostState.text = "Kopplar…"
+            Thread {
+                val r = try { Sz.setup(packageName); null } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
+                runOnUiThread { showFrost(); showPop(); Hub.changed(); if (r != null) frostState.append("\nFel: $r") }
+            }.start()
+        }
+        szListener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, res ->
+            if (res == android.content.pm.PackageManager.PERMISSION_GRANTED) runSetup() else showFrost()
+        }
+        try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(szListener!!) } catch (e: Throwable) { }
+        sFrost.addView(button("Koppla med Shizuku") {
+            when {
+                !Sz.running() -> frostState.text = "Öppna Shizuku-appen och tryck Starta (via trådlös felsökning). Tryck sedan här igen."
+                !Sz.granted() -> try { rikka.shizuku.Shizuku.requestPermission(7) } catch (e: Throwable) { frostState.text = "Shizuku: ${e.message}" }
+                else -> runSetup()
+            }
+        }, lp(top = 6))
+        slider(sFrost, "Glasets styrka", "c_frost", 0, 100, 50, "%")
+        showFrost()
 
 
         val peekSw = Switch(this).apply {
@@ -332,6 +378,14 @@ class MainActivity : Activity() {
         handleIntent(intent)
     }
 
+    private var showFrost: () -> Unit = {}
+    private var szListener: rikka.shizuku.Shizuku.OnRequestPermissionResultListener? = null
+
+    override fun onDestroy() {
+        try { szListener?.let { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(it) } } catch (e: Throwable) { }
+        super.onDestroy()
+    }
+
     private fun refreshDiag() {
         val m = Hub.currentMedia()
         val crash = getSharedPreferences("dappri", MODE_PRIVATE).getString("crash", null)
@@ -344,12 +398,14 @@ class MainActivity : Activity() {
             appendLine("status    ${Hub.status}")
             appendLine("miljö     ${Hub.env}")
             appendLine("fel       ${Hub.lastError ?: "-"}")
+            appendLine("glas      ${if (Hub.blurOk) "suddning på" else "suddning av"} · ${Hub.frostInfo}")
             append("krasch    ${crash ?: "-"}")
         }
     }
 
     override fun onResume() {
         super.onResume()
+        try { showFrost() } catch (e: Throwable) { }
         refreshStates()
         refreshDiag()
     }

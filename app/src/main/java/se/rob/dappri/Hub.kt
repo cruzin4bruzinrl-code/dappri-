@@ -142,6 +142,7 @@ class Cfg {
     var offX = 0; var offY = 0; var fs = 11
     var tone = "neutral"; var mode = "dark"; var color = "blue"; var side = "right"
     var bounce = "med"; var speed = "normal"
+    var frost = 50
     var stretch = true; var haptic = true; var autoHide = true
     var showArt = true; var showTitle = true; var showTime = true
     var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true
@@ -157,7 +158,7 @@ class Cfg {
         showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
         nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
-        inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true)
+        frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true)
     }
 
     /** Färg på förlopp och detaljer: vit i neutral ton, omslagets färg, eller egen färg. */
@@ -192,6 +193,8 @@ object Hub {
     var env = ""
     var fgPkg = ""
     var lastError: String? = null
+    @Volatile var blurOk = false
+    var frostInfo = "-"
 
     fun err(where: String, e: Throwable) {
         val st = e.stackTrace.take(4).joinToString(" ← ") { "${it.fileName}:${it.lineNumber}" }

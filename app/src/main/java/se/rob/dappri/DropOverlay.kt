@@ -22,6 +22,7 @@ import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.SystemClock
 import android.text.TextPaint
@@ -234,6 +235,61 @@ class DropOverlay(
         }
     }
 
+    // ---------- frostat glas: systemets suddning bakom varje form ----------
+    private fun frostOn() = Hub.cfg.frost > 0 && Hub.blurOk && !frostFail
+    private var frostFail = false
+    private val frostDr = HashMap<Blob, Drawable>()
+    private var mRad: java.lang.reflect.Method? = null
+    private var mCorner: java.lang.reflect.Method? = null
+    private var mColor: java.lang.reflect.Method? = null
+    private val fr = RectF()
+
+    private fun newBlur(): Drawable? = try {
+        val vri = View::class.java.getMethod("getViewRootImpl").invoke(this)
+        val d = vri.javaClass.getMethod("createBackgroundBlurDrawable").invoke(vri) as Drawable
+        if (mRad == null) {
+            mRad = d.javaClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType)
+            mCorner = d.javaClass.getMethod("setCornerRadius", Float::class.javaPrimitiveType)
+            mColor = d.javaClass.getMethod("setColor", Int::class.javaPrimitiveType)
+        }
+        Hub.frostInfo = Hub.frostInfo.substringBefore(" ·") + " · glas ok"
+        d
+    } catch (e: Throwable) {
+        frostFail = true; Hub.frostInfo = "glas fel: ${e.javaClass.simpleName} ${e.message ?: ""}".take(90); null
+    }
+
+    private val frost = object : View(ctx) {
+        override fun onDraw(c: Canvas) {
+            val sc = c.save()
+            try { drawFrost(c) } catch (e: Throwable) { Hub.err("frost", e) } finally { c.restoreToCount(sc) }
+        }
+    }
+
+    private fun drawFrost(c: Canvas) {
+        if (!frostOn()) return
+        val cfg = Hub.cfg
+        syncOffset()
+        c.translate(-winX.toFloat(), -winY.toFloat())
+        val rf = 0.3f + 0.7f * cfg.round / 100f
+        val radius = dp(6f + cfg.frost * 0.34f).toInt()
+        for (bl in blobs) {
+            if (bl === hole || bl === neck) continue
+            bl.rect(fr)
+            if (fr.width() < 3f || fr.height() < 3f) continue
+            val d = frostDr[bl] ?: newBlur()?.also { frostDr[bl] = it } ?: return
+            mRad?.invoke(d, radius)
+            mCorner?.invoke(d, max(0f, bl.radius() * rf - 1f))
+            mColor?.invoke(d, 0)
+            d.setBounds((fr.left + 1f).toInt(), (fr.top + 1f).toInt(), (fr.right - 1f).toInt(), (fr.bottom - 1f).toInt())
+            d.draw(c)
+        }
+    }
+
+    private val blurListener = java.util.function.Consumer<Boolean> { on ->
+        Hub.blurOk = on
+        post { applyThemeAlpha(); frost.invalidate(); goo.invalidate() }
+    }
+
     private val gooShadow = GooView(false, shadow = true)
     private val gooRim = GooView(true)
     private val goo = GooView(false)
@@ -244,6 +300,11 @@ class DropOverlay(
         val fillA = cfg.fill / 100f
         // kort (öppna och notiser) är alltid helt täckande, så inget lyser igenom
         goo.alpha = if (mode == Mode.OPEN || mode == Mode.PEEK) 1f else if (locked) max(fillA, 0.92f) else fillA
+        if (frostOn()) {
+            // glaset syns igenom: tonen blir halvgenomskinlig ovanpå suddningen
+            val glass = 0.9f - cfg.frost / 100f * 0.45f
+            goo.alpha = if (locked) max(glass, 0.8f) else glass
+        }
         gooRim.alpha = if (cfg.border > 0) (if (lightUi && cfg.tone == "neutral") 0.16f else 0.35f) else 0f
         Feel.kMul = when (cfg.speed) { "calm" -> 0.55f; "fast" -> 1.7f; else -> 1f }
         gooShadow.alpha = cfg.shadow / 100f * 0.75f
@@ -260,6 +321,7 @@ class DropOverlay(
 
     init {
         clipChildren = false
+        addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(gooShadow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(gooRim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(goo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -286,12 +348,14 @@ class DropOverlay(
         placeHole()
         blobs.forEach { it.snapAll() }
         wm.addView(this, params)
+        try { Hub.blurOk = wm.isCrossWindowBlurEnabled; wm.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener) } catch (e: Throwable) { }
         Hub.listen(onHub)
         refresh()
     }
 
     fun detach() {
         Hub.unlisten(onHub)
+        try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (e: Throwable) { }
         Choreographer.getInstance().removeFrameCallback(frame)
         removeCallbacks(tick)
         removeCallbacks(peekTimeout)
@@ -895,7 +959,7 @@ class DropOverlay(
         } else {
             pendingLayout = true
         }
-        goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
+        frost.invalidate(); goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
     }
 
     // ---------- animation ----------
@@ -934,7 +998,7 @@ class DropOverlay(
             } else flingV = 0f
             if (inkCur != inkTarget) { inkCur = lerpColor(inkCur, inkTarget, 0.12f); moving = true }
             if (slosh > 0.1f) { slosh *= 0.94f; moving = true } else slosh = 0f
-            goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
+            frost.invalidate(); goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
             if (moving) {
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
@@ -953,7 +1017,7 @@ class DropOverlay(
         Choreographer.getInstance().postFrameCallback(frame)
     }
 
-    private val tick = Runnable { content.invalidate(); if (locked) { goo.invalidate(); gooRim.invalidate() }; scheduleTick() }
+    private val tick = Runnable { content.invalidate(); if (locked) { frost.invalidate(); goo.invalidate(); gooRim.invalidate() }; scheduleTick() }
 
     private fun scheduleTick() {
         removeCallbacks(tick)

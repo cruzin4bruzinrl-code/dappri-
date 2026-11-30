@@ -173,7 +173,7 @@ class Cfg {
 
     /** Vilken grupp en pågående aktivitet hör till. */
     fun allows(l: LiveInfo): Boolean = when (l.label) {
-        "Samtal" -> call
+        "Samtal" -> call && callPeek
         "Navigering" -> nav
         "dappri" -> true
         else -> timer

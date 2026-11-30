@@ -524,7 +524,7 @@ class DropOverlay(
         val media = Hub.currentMedia()
         val lives = Hub.currentLives()
         // samtal visas inte i droppen när telefonens egen samtalsskärm redan är framme
-        val peek = Hub.peek?.takeUnless { it.call && Hub.fgPkg in CALL_UI && !Hub.cfg.callTakeover }
+        val peek = Hub.peek?.takeUnless { it.call && (!Hub.cfg.callPeek || (Hub.fgPkg in CALL_UI && !Hub.cfg.callTakeover)) }
         val next = when {
             landscape -> Mode.HIDDEN
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN

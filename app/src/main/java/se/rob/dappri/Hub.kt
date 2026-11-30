@@ -115,26 +115,44 @@ object Tint {
 }
 
 /** Användarens anpassningar. */
-class Cfg(
-    var size: Int = 100,
-    var shadow: Int = 40,
-    var fill: Int = 80,
-    var rim: Int = 45,
-    var round: Int = 100,
-    var color: String = "auto",
-    var bounce: String = "med",
-    var autoHide: Boolean = true,
-) {
+class Cfg {
+    var size = 100; var width = 100; var round = 100; var border = 0; var shadow = 40; var fill = 94
+    var offX = 0; var offY = 0; var fs = 11
+    var tone = "neutral"; var mode = "system"; var color = "blue"; var side = "right"
+    var bounce = "med"; var speed = "normal"
+    var stretch = true; var haptic = true; var autoHide = true
+    var showArt = true; var showTitle = true; var showTime = true
+    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false
+
     fun load(p: android.content.SharedPreferences) {
-        size = p.getInt("c_size", 100); shadow = p.getInt("c_shadow", 40); fill = p.getInt("c_fill", 80)
-        rim = p.getInt("c_rim", 45); round = p.getInt("c_round", 100)
-        color = p.getString("c_color", "auto") ?: "auto"; bounce = p.getString("c_bounce", "med") ?: "med"
-        autoHide = p.getBoolean("c_autohide", true)
+        size = p.getInt("c_size", 100); width = p.getInt("c_width", 100); round = p.getInt("c_round", 100)
+        border = p.getInt("c_border", 0); shadow = p.getInt("c_shadow", 40); fill = p.getInt("c_fill", 94)
+        offX = p.getInt("c_offx", 0); offY = p.getInt("c_offy", 0); fs = p.getInt("c_fs", 11)
+        tone = p.getString("c_tone", "neutral") ?: "neutral"; mode = p.getString("c_mode", "system") ?: "system"
+        color = p.getString("c_color", "blue") ?: "blue"; side = p.getString("c_side", "right") ?: "right"
+        bounce = p.getString("c_bounce", "med") ?: "med"; speed = p.getString("c_speed", "normal") ?: "normal"
+        stretch = p.getBoolean("c_stretch", true); haptic = p.getBoolean("c_haptic", true); autoHide = p.getBoolean("c_autohide", true)
+        showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
+        music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
+        nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
     }
 
-    fun accent(): Int? = when (color) {
-        "blue" -> 0xFF7DD3FC.toInt(); "green" -> 0xFF86EFAC.toInt(); "purple" -> 0xFFC4B5FD.toInt()
-        "mono" -> 0xFFE5E7EB.toInt(); else -> null
+    /** Färg på förlopp och detaljer: vit i neutral ton, omslagets färg, eller egen färg. */
+    fun accent(): Int? = when (tone) {
+        "neutral" -> 0xFFFFFFFF.toInt()
+        "cover" -> null
+        else -> when (color) {
+            "green" -> 0xFF86EFAC.toInt(); "purple" -> 0xFFC4B5FD.toInt(); "orange" -> 0xFFFDBA74.toInt()
+            "pink" -> 0xFFF9A8D4.toInt(); else -> 0xFF7DD3FC.toInt()
+        }
+    }
+
+    /** Vilken grupp en pågående aktivitet hör till. */
+    fun allows(l: LiveInfo): Boolean = when (l.label) {
+        "Samtal" -> call
+        "Navigering" -> nav
+        "dappri" -> true
+        else -> timer
     }
 }
 
@@ -171,6 +189,7 @@ object Hub {
     fun changed() { listeners.toList().forEach { it() } }
 
     fun currentMedia(): MediaInfo? {
+        if (!cfg.music) return null
         val m = rawMedia() ?: return null
         val o = cfg.accent() ?: return m
         val ink = Tint.fromColor(o).second
@@ -185,7 +204,7 @@ object Hub {
     }
 
     fun currentLives(): List<LiveInfo> {
-        val list = rawLives()
+        val list = rawLives().filter { cfg.allows(it) }
         val o = cfg.accent() ?: return list
         return list.map { LiveInfo(it.key, it.pkg, it.label, it.title, it.text, it.whenMs, it.chrono, it.countDown, it.progress, it.progressMax, it.intent, it.icon, o) }
     }

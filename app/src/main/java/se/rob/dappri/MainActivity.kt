@@ -95,6 +95,9 @@ class MainActivity : Activity() {
             "edge" to "Kantflöde – smal flik i kanten, dra upp eller ner",
             "pearls" to "Pärlband – små pärlor bredvid kameran",
             "tide" to "Tidvatten – tunn linje ovanför navigeringen",
+            "clock" to "Klockan – växer ut ur statusradens klocka",
+            "corner" to "Hörnet – kvartscirkel i skärmens nedre hörn",
+            "bar" to "Ljuslisten – hårfin list längs överkanten",
         )
         val current = prefs.getString("style", "ink")
         val group = RadioGroup(this).apply {
@@ -123,124 +126,112 @@ class MainActivity : Activity() {
         }
         col.addView(group, lp(top = 12))
 
-        val themes = listOf(
-            "liquid" to "Flytande glas – tonad vätska med ljuskant",
-            "frost" to "Frostat glas – mjölkigt glas med ljuskant",
-            "ink" to "Bläck – helsvart vätska",
-        )
-        val curTheme = prefs.getString("theme", "liquid")
-        val tgroup = RadioGroup(this).apply {
-            orientation = RadioGroup.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = round(0xFF17171F.toInt())
-        }
-        tgroup.addView(label("Utseende", 17f, Color.WHITE, true).apply { setPadding(dp(4), dp(6), 0, dp(4)) })
-        themes.forEachIndexed { i, (key, name) ->
-            val rb = RadioButton(this).apply {
-                id = 200 + i; text = name; textSize = 15f; setTextColor(Color.WHITE)
-                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF7DD3FC.toInt())
-                minHeight = dp(48)
-            }
-            tgroup.addView(rb)
-            if (key == curTheme) rb.isChecked = true
-        }
-        tgroup.setOnCheckedChangeListener { _, id ->
-            val key = themes.getOrNull(id - 200)?.first ?: return@setOnCheckedChangeListener
-            prefs.edit().putString("theme", key).apply()
-            Hub.theme = key
-            Hub.changed()
-        }
-        col.addView(tgroup, lp(top = 12))
-
         // ---- Anpassa ----
-        val cust = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(16))
-            background = round(0xFF17171F.toInt())
-        }
-        cust.addView(label("Anpassa", 17f, Color.WHITE, true))
         fun applyCfg() { Hub.cfg.load(prefs); Hub.changed() }
-        fun slider(name: String, key: String, min: Int, max: Int, def: Int) {
+        fun section(title: String): LinearLayout {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(14), dp(18), dp(12))
+                background = round(0xFF17171F.toInt())
+            }
+            box.addView(label(title.uppercase(), 12f, 0xFFA1A1AD.toInt(), true))
+            col.addView(box, lp(top = 12))
+            return box
+        }
+        fun slider(box: LinearLayout, name: String, key: String, min: Int, max: Int, def: Int, unit: String) {
             val v = prefs.getInt(key, def)
-            val head = label("$name  ${v}%", 14f, 0xDDFFFFFF.toInt(), false).apply { setPadding(0, dp(12), 0, 0) }
+            val head = label("$name  $v$unit", 14f, 0xDDFFFFFF.toInt(), false).apply { setPadding(0, dp(10), 0, 0) }
             val sb = SeekBar(this).apply {
                 this.max = max - min
                 progress = v - min
-                progressTintList = android.content.res.ColorStateList.valueOf(0xFF7DD3FC.toInt())
+                progressTintList = android.content.res.ColorStateList.valueOf(0xFFE5E7EB.toInt())
                 thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 minimumHeight = dp(40)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
                         val nv = p + min
-                        head.text = "$name  ${nv}%"
+                        head.text = "$name  $nv$unit"
                         prefs.edit().putInt(key, nv).apply(); applyCfg()
                     }
                     override fun onStartTrackingTouch(s: SeekBar) {}
                     override fun onStopTrackingTouch(s: SeekBar) {}
                 })
             }
-            cust.addView(head); cust.addView(sb)
+            box.addView(head); box.addView(sb)
         }
-        slider("Storlek", "c_size", 70, 140, 100)
-        slider("Skugga", "c_shadow", 0, 100, 40)
-        slider("Täckning", "c_fill", 30, 100, 80)
-        slider("Kantljus", "c_rim", 0, 100, 45)
-        slider("Rundning", "c_round", 20, 100, 100)
-
-        cust.addView(label("Färg", 14f, 0xDDFFFFFF.toInt(), false).apply { setPadding(0, dp(14), 0, dp(8)) })
-        val colorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val colors = listOf("auto" to 0xFFFF9F7A.toInt(), "blue" to 0xFF7DD3FC.toInt(), "green" to 0xFF86EFAC.toInt(),
-            "purple" to 0xFFC4B5FD.toInt(), "mono" to 0xFFE5E7EB.toInt())
-        val swatches = mutableListOf<TextView>()
-        fun paintSwatches() {
-            val cur = prefs.getString("c_color", "auto")
-            colors.forEachIndexed { i, (k, col) ->
-                swatches[i].background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL; setColor(col)
-                    if (k == cur) setStroke(dp(3), Color.WHITE)
+        var idSeq = 1000
+        fun choice(box: LinearLayout, name: String, key: String, def: String, opts: List<Pair<String, String>>, after: ((String) -> Unit)? = null) {
+            box.addView(label(name, 14f, 0xDDFFFFFF.toInt(), false).apply { setPadding(0, dp(12), 0, dp(2)) })
+            val g = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+            val cur = prefs.getString(key, def)
+            val ids = mutableListOf<Int>()
+            opts.forEach { (k, n) ->
+                val rb = RadioButton(this).apply {
+                    id = idSeq++; text = n; setTextColor(Color.WHITE); textSize = 13f
+                    buttonTintList = android.content.res.ColorStateList.valueOf(0xFFE5E7EB.toInt())
+                    minHeight = dp(48)
                 }
+                ids += rb.id
+                g.addView(rb, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (k == cur) rb.isChecked = true
             }
-        }
-        colors.forEach { (k, _) ->
-            val sw = TextView(this).apply {
-                text = if (k == "auto") "A" else ""
-                gravity = Gravity.CENTER; setTextColor(0xFF0B0D12.toInt()); textSize = 13f
-                typeface = Typeface.DEFAULT_BOLD
-                contentDescription = if (k == "auto") "Färg från omslaget" else "Färg $k"
-                setOnClickListener { prefs.edit().putString("c_color", k).apply(); paintSwatches(); applyCfg() }
+            g.setOnCheckedChangeListener { _, id ->
+                val k = opts.getOrNull(ids.indexOf(id))?.first ?: return@setOnCheckedChangeListener
+                prefs.edit().putString(key, k).apply()
+                after?.invoke(k)
+                applyCfg()
             }
-            swatches += sw
-            colorRow.addView(sw, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) })
+            box.addView(g)
         }
-        paintSwatches()
-        cust.addView(colorRow)
-
-        cust.addView(label("Studs", 14f, 0xDDFFFFFF.toInt(), false).apply { setPadding(0, dp(14), 0, dp(4)) })
-        val bg = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        listOf("low" to "Låg", "med" to "Medel", "high" to "Hög").forEachIndexed { i, (k, n) ->
-            val rb = RadioButton(this).apply {
-                id = 300 + i; text = n; setTextColor(Color.WHITE); textSize = 14f
-                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF7DD3FC.toInt())
+        fun toggle(box: LinearLayout, name: String, key: String, def: Boolean) {
+            box.addView(Switch(this).apply {
+                text = name; setTextColor(Color.WHITE); textSize = 14f
+                isChecked = prefs.getBoolean(key, def)
                 minHeight = dp(48)
-            }
-            bg.addView(rb, RadioGroup.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (k == prefs.getString("c_bounce", "med")) rb.isChecked = true
+                setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply(); applyCfg() }
+            })
         }
-        bg.setOnCheckedChangeListener { _, id ->
-            val k = listOf("low", "med", "high").getOrNull(id - 300) ?: return@setOnCheckedChangeListener
-            prefs.edit().putString("c_bounce", k).apply(); applyCfg()
-        }
-        cust.addView(bg)
 
-        val hide = Switch(this).apply {
-            text = "Göm vid notispanel, helskärm och tangentbord"
-            setTextColor(Color.WHITE); textSize = 14f
-            isChecked = prefs.getBoolean("c_autohide", true)
-            minHeight = dp(48)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("c_autohide", on).apply(); applyCfg() }
+        val sColor = section("Färg och läge")
+        choice(sColor, "Färgton", "c_tone", "neutral", listOf("neutral" to "Neutral", "cover" to "Omslag", "custom" to "Egen"))
+        choice(sColor, "Egen färg", "c_color", "blue", listOf("blue" to "Blå", "green" to "Grön", "purple" to "Lila", "orange" to "Orange", "pink" to "Rosa"))
+        choice(sColor, "Ljust/mörkt", "c_mode", "system", listOf("system" to "System", "dark" to "Mörkt", "light" to "Ljust"))
+
+        val sForm = section("Form")
+        slider(sForm, "Storlek", "c_size", 70, 140, 100, " %")
+        slider(sForm, "Bredd", "c_width", 60, 150, 100, " %")
+        slider(sForm, "Rundning", "c_round", 20, 100, 100, " %")
+        slider(sForm, "Kantlinje", "c_border", 0, 3, 0, " dp")
+        slider(sForm, "Skugga", "c_shadow", 0, 100, 40, " %")
+        slider(sForm, "Täckning", "c_fill", 30, 100, 94, " %")
+
+        val sPlace = section("Placering")
+        slider(sPlace, "Flytta i sidled", "c_offx", -60, 60, 0, " dp")
+        slider(sPlace, "Flytta i höjdled", "c_offy", -6, 30, 0, " dp")
+        choice(sPlace, "Sida (Tumboll, Kantflöde, Hörnet)", "c_side", "right", listOf("left" to "Vänster", "right" to "Höger")) { k ->
+            prefs.edit().putBoolean("orbRight", k == "right").apply()
         }
-        cust.addView(hide, lp(top = 10))
-        col.addView(cust, lp(top = 12))
+
+        val sContent = section("Innehåll")
+        slider(sContent, "Textstorlek", "c_fs", 9, 15, 11, " pt")
+        toggle(sContent, "Visa omslag", "c_art", true)
+        toggle(sContent, "Visa titel", "c_title", true)
+        toggle(sContent, "Visa tid", "c_time", true)
+
+        val sMove = section("Rörelse")
+        choice(sMove, "Studs", "c_bounce", "med", listOf("low" to "Låg", "med" to "Medel", "high" to "Hög"))
+        choice(sMove, "Hastighet", "c_speed", "normal", listOf("calm" to "Lugn", "normal" to "Normal", "fast" to "Snabb"))
+        toggle(sMove, "Gummitöjning", "c_stretch", true)
+        toggle(sMove, "Haptik", "c_haptic", true)
+
+        val sShow = section("Visa för")
+        toggle(sShow, "Musik och media", "c_music", true)
+        toggle(sShow, "Timer, alarm och förlopp", "c_timer", true)
+        toggle(sShow, "Samtal", "c_call", true)
+        toggle(sShow, "Navigering", "c_nav", true)
+        toggle(sShow, "På låsskärmen", "c_lock", true)
+        toggle(sShow, "Tyst när Stör ej är på", "c_sleep", false)
+        toggle(sShow, "Göm vid notispanel, helskärm och tangentbord", "c_autohide", true)
 
         val peekSw = Switch(this).apply {
             text = "Notisdroppar – nya notiser och samtal tittar fram i droppen"

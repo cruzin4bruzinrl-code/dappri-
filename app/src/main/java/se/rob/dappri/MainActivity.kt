@@ -284,8 +284,8 @@ class MainActivity : Activity() {
             val blur = try { getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled } catch (e: Throwable) { false }
             val off = Settings.Global.getInt(contentResolver, "disable_window_blurs", 0) == 1
             val sz = when { !Sz.running() -> "Shizuku: inte igång"; !Sz.granted() -> "Shizuku: igång, inte tillåten"; else -> "Shizuku: kopplad" }
-            frostState.text = sz + "\nSuddning i systemet: " + (if (blur) "PÅ – glaset är aktivt" else "AV") +
-                (if (blur) "" else if (off) "\nTryck på Koppla med Shizuku så slås den på." else
+            frostState.text = sz + "\nSuddning i systemet: " + (if (blur) "PÅ – glaset är aktivt" else if (Hub.semOk) "Samsungs egen suddning används" else "AV") +
+                (if (blur || Hub.semOk) "" else if (off) "\nTryck på Koppla med Shizuku så slås den på." else
                     "\nStäng av Energisparläge och Minska genomskinlighet och oskärpa (Tillgänglighet › Synlighetsförbättringar). Är den ändå AV har Samsung låst den i telefonen.") +
                 (if (Hub.frostInfo != "-") "\n(${Hub.frostInfo})" else "")
         }
@@ -398,7 +398,7 @@ class MainActivity : Activity() {
             appendLine("status    ${Hub.status}")
             appendLine("miljö     ${Hub.env}")
             appendLine("fel       ${Hub.lastError ?: "-"}")
-            appendLine("glas      ${if (Hub.blurOk) "suddning på" else "suddning av"} · ${Hub.frostInfo}")
+            appendLine("glas      ${if (Hub.blurOk) "android" else if (Hub.semOk) "samsung" else "av"} · ${Hub.frostInfo}")
             append("krasch    ${crash ?: "-"}")
         }
     }

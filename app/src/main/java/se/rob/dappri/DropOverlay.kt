@@ -236,7 +236,68 @@ class DropOverlay(
     }
 
     // ---------- frostat glas: systemets suddning bakom varje form ----------
-    private fun frostOn() = Hub.cfg.frost > 0 && Hub.blurOk && !frostFail
+    private fun frostOn() = Hub.cfg.frost > 0 && ((Hub.blurOk && !frostFail) || (Hub.semOk && !semFail))
+
+    // ---------- Samsungs egen suddning (SemBlurInfo) ----------
+    private var semFail = false
+    private val semViews = HashMap<Blob, View>()
+    private val semKey = HashMap<Blob, Long>()
+    private var semBuilder: Class<*>? = null
+    private var semSet: java.lang.reflect.Method? = null
+
+    private fun semPrepare(): Boolean {
+        if (semSet != null) return true
+        return try {
+            val info = Class.forName("android.view.SemBlurInfo")
+            semBuilder = Class.forName("android.view.SemBlurInfo\$Builder")
+            semSet = View::class.java.getMethod("semSetBlurInfo", info)
+            true
+        } catch (e: Throwable) { semFail = true; Hub.frostInfo = "samsung saknas: ${e.javaClass.simpleName}"; false }
+    }
+
+    private fun semInfo(radius: Int, corner: Float): Any? {
+        val bc = semBuilder ?: return null
+        val b = bc.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
+        bc.getMethod("setRadius", Int::class.javaPrimitiveType).invoke(b, radius)
+        try { bc.getMethod("setBackgroundCornerRadius", Float::class.javaPrimitiveType).invoke(b, corner) } catch (e: Throwable) { }
+        try { bc.getMethod("setBackgroundColor", Int::class.javaPrimitiveType).invoke(b, 0) } catch (e: Throwable) { }
+        return bc.getMethod("build").invoke(b)
+    }
+
+    private fun hideSem() { semViews.values.forEach { if (it.visibility != View.GONE) it.visibility = View.GONE } }
+
+    private fun drawSem() {
+        if (!semPrepare()) return
+        val cfg = Hub.cfg
+        val rf = 0.3f + 0.7f * cfg.round / 100f
+        val radius = (6 + cfg.frost * 1.2f).toInt()
+        for (bl in blobs) {
+            if (bl === hole || bl === neck) continue
+            val v = semViews.getOrPut(bl) {
+                View(ctx).also { addView(it, 0, LayoutParams(1, 1)) }
+            }
+            bl.rect(fr)
+            if (fr.width() < 3f || fr.height() < 3f) { if (v.visibility != View.GONE) v.visibility = View.GONE; continue }
+            fr.offset(-winX.toFloat(), -winY.toFloat())
+            v.visibility = View.VISIBLE
+            val l = (fr.left + 1f).toInt(); val t = (fr.top + 1f).toInt(); val r = (fr.right - 1f).toInt(); val b = (fr.bottom - 1f).toInt()
+            if (v.left != l || v.top != t || v.right != r || v.bottom != b) v.layout(l, t, r, b)
+            val corner = max(0f, bl.radius() * rf - 1f)
+            val key = radius.toLong() * 100000L + corner.toLong()
+            if (semKey[bl] != key) {
+                try {
+                    semSet?.invoke(v, semInfo(radius, corner)); semKey[bl] = key
+                    if (!Hub.frostInfo.contains("samsung ok")) Hub.frostInfo = "samsung ok"
+                } catch (e: Throwable) {
+                    semFail = true; hideSem()
+                    val c = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
+                    Hub.frostInfo = "samsung fel: ${c.javaClass.simpleName} ${c.message ?: ""}".take(90)
+                    post { applyThemeAlpha() }
+                    return
+                }
+            }
+        }
+    }
     private var frostFail = false
     private val frostDr = HashMap<Blob, Drawable>()
     private var mRad: java.lang.reflect.Method? = null
@@ -266,9 +327,11 @@ class DropOverlay(
     }
 
     private fun drawFrost(c: Canvas) {
-        if (!frostOn()) return
+        if (!frostOn()) { hideSem(); return }
         val cfg = Hub.cfg
         syncOffset()
+        if (!Hub.blurOk) { drawSem(); return }
+        hideSem()
         c.translate(-winX.toFloat(), -winY.toFloat())
         val rf = 0.3f + 0.7f * cfg.round / 100f
         val radius = dp(6f + cfg.frost * 0.34f).toInt()
@@ -288,6 +351,11 @@ class DropOverlay(
     private val blurListener = java.util.function.Consumer<Boolean> { on ->
         Hub.blurOk = on
         post { applyThemeAlpha(); frost.invalidate(); goo.invalidate() }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        semKey.clear(); frost.invalidate()
     }
 
     private val gooShadow = GooView(false, shadow = true)

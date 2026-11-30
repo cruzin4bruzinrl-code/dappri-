@@ -194,6 +194,7 @@ object Hub {
     var fgPkg = ""
     var lastError: String? = null
     @Volatile var blurOk = false
+    val semOk: Boolean by lazy { try { Class.forName("android.view.SemBlurInfo"); true } catch (e: Throwable) { false } }
     var frostInfo = "-"
 
     fun err(where: String, e: Throwable) {

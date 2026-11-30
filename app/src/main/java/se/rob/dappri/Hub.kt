@@ -167,6 +167,7 @@ object Hub {
     var listenerUp = false
     var status = ""
     var env = ""
+    var fgPkg = ""
     var lastError: String? = null
 
     fun err(where: String, e: Throwable) {

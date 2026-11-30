@@ -84,6 +84,10 @@ class DropService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         syncLock()
         val t = event?.eventType ?: return
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val pkg = event.packageName?.toString() ?: ""
+            if (pkg.isNotEmpty() && pkg != Hub.fgPkg && pkg != packageName) { Hub.fgPkg = pkg; Hub.changed() }
+        }
         if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkEnv()
     }
 

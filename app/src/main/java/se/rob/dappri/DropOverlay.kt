@@ -104,6 +104,13 @@ class DropOverlay(
 
     enum class Mode { HIDDEN, COMPACT, SPLIT, OPEN, PEEK }
 
+    companion object {
+        val CALL_UI = setOf(
+            "com.samsung.android.incallui", "com.android.incallui", "com.samsung.android.dialer",
+            "com.google.android.dialer", "com.android.dialer",
+        )
+    }
+
     private val d = resources.displayMetrics.density
     private fun dp(v: Float) = v * d
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
@@ -234,7 +241,8 @@ class DropOverlay(
         val cfg = Hub.cfg
         lightUi = calcLight()
         val fillA = cfg.fill / 100f
-        goo.alpha = if (locked) max(fillA, 0.92f) else fillA
+        // kort (öppna och notiser) är alltid helt täckande, så inget lyser igenom
+        goo.alpha = if (mode == Mode.OPEN || mode == Mode.PEEK) 1f else if (locked) max(fillA, 0.92f) else fillA
         gooRim.alpha = if (cfg.border > 0) (if (lightUi && cfg.tone == "neutral") 0.16f else 0.35f) else 0f
         Feel.kMul = when (cfg.speed) { "calm" -> 0.55f; "fast" -> 1.7f; else -> 1f }
         gooShadow.alpha = cfg.shadow / 100f * 0.75f
@@ -366,7 +374,8 @@ class DropOverlay(
     private fun refresh() {
         val media = Hub.currentMedia()
         val lives = Hub.currentLives()
-        val peek = Hub.peek
+        // samtal visas inte i droppen när telefonens egen samtalsskärm redan är framme
+        val peek = Hub.peek?.takeUnless { it.call && Hub.fgPkg in CALL_UI }
         val next = when {
             landscape -> Mode.HIDDEN
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN
@@ -389,8 +398,8 @@ class DropOverlay(
             mode = next; fade.snap(0f)
             if (mode == Mode.COMPACT || mode == Mode.SPLIT) scheduleTuck() else tucked = false
         }
-        applyThemeAlpha()
         inkTarget = if (locked) lockInk(media?.accent ?: Tint.DEFAULT_ACCENT) else media?.ink ?: Tint.DEFAULT_INK
+        applyThemeAlpha()
         applyTargets()
         if (styleChanged) { blobs.forEach { it.snapAll() }; fade.snap(0f) }
         kick()
@@ -1688,6 +1697,7 @@ class DropOverlay(
     private fun setMode(m: Mode) {
         if (m != mode) fade.snap(0f)
         mode = m
+        applyThemeAlpha()
         applyTargets()
         kick()
     }

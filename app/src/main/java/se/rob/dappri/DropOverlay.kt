@@ -380,7 +380,7 @@ class DropOverlay(
         val media = Hub.currentMedia()
         val lives = Hub.currentLives()
         // samtal visas inte i droppen när telefonens egen samtalsskärm redan är framme
-        val peek = Hub.peek?.takeUnless { it.call && Hub.fgPkg in CALL_UI }
+        val peek = Hub.peek?.takeUnless { it.call && Hub.fgPkg in CALL_UI && !Hub.cfg.callTakeover }
         val next = when {
             landscape -> Mode.HIDDEN
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN
@@ -463,7 +463,12 @@ class DropOverlay(
             else -> layoutInk()
         }
         if (leftSide() && (style == "edge" || style == "corner")) mirror()
-        if (dropCard()) placeDrops()
+        if (fullCall()) {
+            val W = screenW.toFloat(); val H = screenH.toFloat()
+            a.set(0f, 0f, W, H, dp(44f)); a.feel(200f, 0.62f)
+            b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr); neck.set(cx, cy, 0f, 0f, 0f)
+            for (e in extras) e.set(W / 2, H / 2, 0f, 0f, 0f)
+        } else if (dropCard()) placeDrops()
         else if (!(style == "orb" && bloom())) {
             val ex = a.x.target + a.w.target / 2; val ey = a.y.target + a.h.target / 2
             for (e in extras) { e.set(ex, ey, 0f, 0f, 0f); e.feel(320f, 0.7f) }
@@ -993,6 +998,7 @@ class DropOverlay(
             Mode.PEEK -> {
                 val p = Hub.peek ?: return
                 when {
+                    p.call && fullCall() -> cardCallFull(c, rA, p, al)
                     p.call -> cardCall(c, rA, p, al)
                     Hub.peeks.size > 1 -> cardGroup(c, rA, al)
                     p.avatar -> cardDrop(c, rA, p, al)
@@ -1746,6 +1752,46 @@ class DropOverlay(
         btnAnswer.set(r.right - dp(110f), r.bottom - dp(44f), r.right, r.bottom)
     }
 
+    /** Kasta bollen i helskärm: droppen har runnit ut över hela skärmen. */
+    private fun cardCallFull(c: Canvas, r: RectF, p: PeekInfo, al: Float) {
+        val W = screenW.toFloat(); val H = screenH.toFloat()
+        val maxDx = callMax()
+        val t = SystemClock.uptimeMillis() / 1000f
+        val v = callSpring.value + if (!ballGrab && abs(callSpring.value) < 1f) sin(t * 2.2f) * dp(10f) else 0f
+        val k = (v / maxDx).coerceIn(-1f, 1f)
+        // färgen sprider sig från den sida bollen dras mot
+        val red = Color.argb((255 * al * (0.10f + 0.45f * max(0f, -k))).toInt(), 239, 68, 68)
+        val green = Color.argb((255 * al * (0.10f + 0.45f * max(0f, k))).toInt(), 34, 197, 94)
+        fill.shader = android.graphics.LinearGradient(0f, 0f, W, 0f,
+            intArrayOf(red, Color.TRANSPARENT, Color.TRANSPARENT, green), floatArrayOf(0f, 0.4f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
+        val top = sbH + dp(60f)
+        centerText(c, "INKOMMANDE SAMTAL", W / 2, top, 12f, 0x88FFFFFF.toInt(), bold, W - dp(60f), al)
+        centerText(c, p.title, W / 2, top + dp(48f), 34f, Color.WHITE, bold, W - dp(48f), al)
+        centerText(c, p.text.ifEmpty { "Ringer" }, W / 2, top + dp(76f), 15f, 0xAAFFFFFF.toInt(), regular, W - dp(60f), al)
+        // stor bild som andas
+        val pr = dp(78f) * (1f + 0.025f * sin(t * 2f))
+        val pcy = H * 0.42f
+        fill.color = fadeC(0x14FFFFFF, al); c.drawCircle(W / 2, pcy, pr + dp(18f) + dp(6f) * sin(t * 2f), fill)
+        avatarIn(c, p, W / 2, pcy, pr, al)
+        // spår för bollen
+        val ty = H - navH - dp(120f)
+        val track = RectF(dp(24f), ty - dp(42f), W - dp(24f), ty + dp(42f))
+        fill.color = fadeC(0x14FFFFFF, al); c.drawRoundRect(track, dp(42f), dp(42f), fill)
+        icon(c, R.drawable.ic_call_end, track.left + dp(42f), ty, dp(28f), fadeC(0xFFFCA5A5.toInt(), al))
+        icon(c, R.drawable.ic_call, track.right - dp(42f), ty, dp(26f), fadeC(0xFF86EFAC.toInt(), al))
+        centerText(c, "Avvisa", track.left + dp(42f), ty + dp(62f), 13f, 0xFFFCA5A5.toInt(), bold, dp(90f), al)
+        centerText(c, "Svara", track.right - dp(42f), ty + dp(62f), 13f, 0xFF86EFAC.toInt(), bold, dp(90f), al)
+        centerText(c, "Kasta bilden åt ett håll", W / 2, ty + dp(62f), 12f, 0x77FFFFFF.toInt(), regular, W / 2, al)
+        val bx = W / 2 + v.coerceIn(-maxDx, maxDx)
+        val br = dp(34f)
+        fill.color = fadeC(0x40FFFFFF, al); c.drawCircle(bx, ty, br + dp(4f), fill)
+        avatarIn(c, p, bx, ty, br, al)
+        btnBall.set(bx - br, ty - br, bx + br, ty + br)
+        btnDecline.set(track.left, track.top, track.left + dp(84f), track.bottom)
+        btnAnswer.set(track.right - dp(84f), track.top, track.right, track.bottom)
+    }
+
     /** Pärlbandet: varje avsändare är en pärla på samma tråd. */
     private fun cardGroup(c: Canvas, r: RectF, al: Float) {
         val list = Hub.peeks
@@ -2001,7 +2047,7 @@ class DropOverlay(
                     return true
                 }
                 if (ballGrab) {
-                    val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
+                    val maxDx = callMax()
                     callSpring.snap(dx.coerceIn(-maxDx - dp(20f), maxDx + dp(20f))); content.invalidate(); return true
                 }
                 if (!moved || fired) return true
@@ -2036,7 +2082,7 @@ class DropOverlay(
                 }
                 if (ballGrab) {
                     ballGrab = false
-                    val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
+                    val maxDx = callMax()
                     val v = callSpring.value
                     when {
                         v > maxDx * 0.65f -> answerCall(true)
@@ -2086,10 +2132,21 @@ class DropOverlay(
         }
     }
 
+    /** Hela skärmen när telefonen är låst eller Samsungs samtalsskärm ligger framme. */
+    private fun fullCall() = mode == Mode.PEEK && Hub.peek?.call == true && Hub.cfg.callTakeover &&
+        (Hub.fgPkg in CALL_UI || locked || Hub.peek?.key == "test-samtal-full")
+
+    private fun callMax() = if (fullCall()) screenW / 2f - dp(70f) else a.rect(RectF()).width() / 2 - dp(44f)
+
+    @Suppress("DEPRECATION")
     private fun answerCall(yes: Boolean) {
         val p = Hub.peek ?: return
         hap(HapticFeedbackConstants.CONFIRM)
-        sendPi(if (yes) p.answer else p.decline)
+        val pi = if (yes) p.answer else p.decline
+        if (pi != null) sendPi(pi) else try {
+            val tm = context.getSystemService(android.telecom.TelecomManager::class.java)
+            if (yes) tm.acceptRingingCall() else tm.endCall()
+        } catch (e: Exception) { Hub.err("samtal", e) }
         callSpring.snap(0f)
         Hub.clearPeeks(); Hub.changed()
     }

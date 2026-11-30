@@ -228,6 +228,10 @@ class MainActivity : Activity() {
         toggle(sShow, "Musik och media", "c_music", true)
         toggle(sShow, "Timer, alarm och förlopp", "c_timer", true)
         toggle(sShow, "Samtal", "c_call", true)
+        toggle(sShow, "dappri tar över samtalsskärmen", "c_calltake", true)
+        sShow.addView(button("Tillåt att svara på samtal") {
+            requestPermissions(arrayOf(android.Manifest.permission.ANSWER_PHONE_CALLS), 7)
+        }, lp(top = 6))
         toggle(sShow, "Navigering", "c_nav", true)
         toggle(sShow, "Notisräknare och notislista", "c_inbox", true)
         toggle(sShow, "På låsskärmen", "c_lock", true)
@@ -254,6 +258,11 @@ class MainActivity : Activity() {
                 if (n == 2L) null else getDrawable(R.mipmap.ic_launcher), n == 2L, 0xFF60A5FA.toInt(), null, false, null, null,
                 app = if (n == 2L) "Netlify" else "Meddelanden",
                 actions = if (n == 2L) emptyList() else listOf(Act("Svara", null, true), Act("Markera som läst", null, false))))
+            Hub.changed()
+        }, lp(top = 8))
+        col.addView(button("Testa samtal i helskärm") {
+            Hub.pushPeek(PeekInfo("test-samtal-full", "Inkommande samtal", "Mamma", "Mobil",
+                getDrawable(R.mipmap.ic_launcher), false, 0xFF22C55E.toInt(), null, true, null, null))
             Hub.changed()
         }, lp(top = 8))
         col.addView(button("Testa samtal") {

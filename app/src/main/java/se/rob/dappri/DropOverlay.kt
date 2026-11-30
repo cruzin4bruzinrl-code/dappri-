@@ -391,9 +391,10 @@ class DropOverlay(
             else -> collapsedMode()
         }
         if (peek !== shownPeek) {
+            if (peek?.key != shownPeek?.key) { peekExpanded = false; peekSpring.snap(0f) }
             shownPeek = peek
             removeCallbacks(peekTimeout)
-            if (peek != null && !peek.call) postDelayed(peekTimeout, if (Hub.peeks.size > 1) 9000L else 6000L)
+            if (peek != null && !peek.call && !peekExpanded) postDelayed(peekTimeout, if (Hub.peeks.size > 1) 9000L else 6000L)
         }
         Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y} verkligt=${width}x${height}"
         if (Hub.cfg.side != lastSide) { lastSide = Hub.cfg.side; orbRight = lastSide != "left" }
@@ -440,9 +441,9 @@ class DropOverlay(
             when {
                 p == null -> dp(96f)
                 p.call -> dp(116f)
-                Hub.peeks.size > 1 -> dp(128f)
-                p.avatar -> dp(82f)
-                else -> dp(76f)
+                Hub.peeks.size > 1 -> dp(128f) + (if (peekExpanded) peekExtra(p) else 0f)
+                p.avatar -> dp(82f) + (if (peekExpanded) peekExtra(p) else 0f)
+                else -> dp(76f) + (if (peekExpanded) peekExtra(p) else 0f)
             }
         }
         openInbox -> { val ch = inboxContentH(true); dp(52f) + inboxViewport(ch) + dp(8f) }
@@ -477,7 +478,7 @@ class DropOverlay(
         updateWindow(includeCurrent = true)
     }
 
-    private fun dropCard() = mode == Mode.PEEK && Hub.peek?.avatar == true && Hub.peeks.size <= 1
+    private fun dropCard() = mode == Mode.PEEK && Hub.peek?.avatar == true && Hub.peeks.size <= 1 && !peekExpanded
     private fun dropActs() = Hub.peek?.actions?.take(2) ?: emptyList()
 
     /** Droppkortet: avsändarbubbla till vänster, åtgärdsdroppar under kortet. */
@@ -924,6 +925,7 @@ class DropOverlay(
                 else if (expandSpring.target == 0f) { expandedKey = null; applyTargets(); moving = true }
             }
             if (pendingGone.isNotEmpty() && mode == Mode.OPEN) moving = true
+            if (peekSpring.step(dt, 0.002f)) moving = true
             if (abs(flingV) > dp(40f)) {
                 inboxScroll = (inboxScroll + flingV * dt).coerceIn(0f, maxScroll)
                 flingV *= Math.pow(0.05, dt.toDouble()).toFloat()
@@ -1000,6 +1002,7 @@ class DropOverlay(
         c.translate(-winX.toFloat(), -winY.toFloat())
         a.rect(rA); b.rect(rB)
         actRects.clear(); if (mode != Mode.PEEK) { dropRects.clear(); pearlRects.clear() }
+        if (mode == Mode.PEEK) expActs.clear()
         val media = Hub.currentMedia()
         val live = Hub.currentLives().lastOrNull()
         val compact = mode == Mode.COMPACT
@@ -1724,10 +1727,12 @@ class DropOverlay(
         val tx = r.left + sw + dp(14f)
         val tw = r.right - dp(18f) - tx
         val tm = rel(p.time)
-        val top = r.centerY() - sp(19f)
+        val exp = peekExpanded || peekSpring.value > 0.01f
+        val top = if (exp) r.top + dp(14f) else r.centerY() - sp(19f)
         text(c, tm, r.right - dp(18f), top + sp(13f), 11f, 0x88FFFFFF.toInt(), regular, dp(60f), al, alignRight = true)
         text(c, p.title, tx, top + sp(14f), 15.5f, Color.WHITE, bold, tw - textW(tm, 11f, regular) - dp(10f), al)
-        text(c, p.text, tx, top + sp(34f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
+        if (exp) peekFull(c, r, p, tx, top + sp(20f), al)
+        else text(c, p.text, tx, top + sp(34f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
     }
 
     /** Droppkortet: avsändarbubblan har flutit ihop med kortet, åtgärderna hänger under. */
@@ -1736,10 +1741,12 @@ class DropOverlay(
         if (av.width() > dp(10f)) avatarIn(c, p, av.centerX(), av.centerY(), av.width() / 2 - dp(4f), al)
         val tx = max(av.right + dp(10f), r.left + dp(18f))
         val tw = r.right - dp(18f) - tx
-        val top = r.centerY() - sp(26f)
+        val exp = peekExpanded || peekSpring.value > 0.01f
+        val top = if (exp) r.top + dp(12f) else r.centerY() - sp(26f)
         text(c, "${p.app} · ${rel(p.time)}", tx, top + sp(11f), 11f, 0x88FFFFFF.toInt(), regular, tw, al)
         text(c, p.title, tx, top + sp(29f), 15.5f, Color.WHITE, bold, tw, al)
-        text(c, p.text, tx, top + sp(47f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
+        if (exp) peekFull(c, r, p, tx, top + sp(35f), al)
+        else text(c, p.text, tx, top + sp(47f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
         dropRects.clear()
         dropActs().forEachIndexed { i, act ->
             val rr = extras[i + 1].rect(RectF())
@@ -1850,7 +1857,8 @@ class DropOverlay(
         text(c, "${p.app} · ${rel(p.time)}", tx, top + sp(10f), 11f, 0x88FFFFFF.toInt(), regular, tw, al)
         text(c, "${Hub.peekSel + 1}/$n", r.right - dp(20f), top + sp(10f), 11f, 0x88FFFFFF.toInt(), bold, dp(50f), al, alignRight = true)
         text(c, p.title, tx, top + sp(27f), 15f, Color.WHITE, bold, tw, al)
-        text(c, p.text, tx, top + sp(45f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
+        if (peekExpanded || peekSpring.value > 0.01f) peekFull(c, r, p, tx, top + sp(33f), al)
+        else text(c, p.text, tx, top + sp(45f), 13.5f, 0xD0FFFFFF.toInt(), regular, tw, al)
     }
 
     /** Timglaset: hela kortet töms (eller fylls) i takt med tiden. */
@@ -2036,10 +2044,43 @@ class DropOverlay(
     private val goneFrom = HashMap<String, Float>()
     private val undoRects = mutableListOf<Pair<RectF, String>>()
     private val rowSpring = Spring(0f, 420f, 0.75f)
+    private var animKey: String? = null
     private var crossed = false
     private val ROW get() = dp(58f)
     private val GONE_MS = 3000L
     private val SHRINK_MS = 260L
+
+    /** Utfälld notis som just kommit (droppkort/meniskkort/pärlband). */
+    private var peekExpanded = false
+    private val peekSpring = Spring(0f, 240f, 0.9f)
+    private val peekTextW get() = screenW - dp(24f) - dp(84f)
+
+    private fun peekExtra(p: PeekInfo): Float = max(0f, fullLayout(p, peekTextW).height - sp(17f)) + dp(56f)
+
+    /** Hela texten och knappar under rubriken i ett utfällt notiskort. */
+    private fun peekFull(c: Canvas, r: RectF, p: PeekInfo, tx: Float, ty: Float, al: Float) {
+        val k = peekSpring.value.coerceIn(0f, 1f)
+        c.save(); c.clipRect(r)
+        val lay = fullLayout(p, min(r.right - dp(18f) - tx, peekTextW))
+        tp.color = fadeC(0xD9FFFFFF.toInt(), al * k)
+        c.translate(tx, ty); lay.draw(c)
+        c.restore()
+        if (k < 0.6f) return
+        val ba = al * ((k - 0.6f) / 0.4f)
+        val btns = mutableListOf<Pair<String, () -> Unit>>()
+        btns += "Öppna" to { sendPi(p.intent); dismissPeek() }
+        p.actions.filter { !it.input && it.pi != null }.take(2).forEach { a -> btns += a.title to { hap(HapticFeedbackConstants.CONFIRM); sendPi(a.pi); dismissPeek() } }
+        btns += "Stäng" to { dismissPeek() }
+        val gap = dp(8f); val by = r.bottom - dp(48f)
+        val bw = (r.width() - dp(28f) - gap * (btns.size - 1)) / btns.size
+        btns.forEachIndexed { i, (label, act) ->
+            val br = RectF(r.left + dp(14f) + i * (bw + gap), by, r.left + dp(14f) + i * (bw + gap) + bw, by + dp(38f))
+            val primary = i == 0
+            fill.color = fadeC(if (primary) Color.WHITE else 0x26FFFFFF, ba); c.drawRoundRect(br, dp(19f), dp(19f), fill)
+            centerText(c, label, br.centerX(), br.centerY() + sp(4.5f), 12.5f, if (primary) 0xFF111111.toInt() else Color.WHITE, bold, bw - dp(10f), ba)
+            expActs += br to act
+        }
+    }
 
     /** Utfälld notis i listan. */
     private var expandedKey: String? = null
@@ -2498,11 +2539,22 @@ class DropOverlay(
                     val i = pearlRects.indexOfFirst { it.contains(x, y) }
                     if (i >= 0) { Hub.selectPeek(i); hap(HapticFeedbackConstants.CONTEXT_CLICK); Hub.changed(); return }
                 }
+                if (peekExpanded) {
+                    expActs.firstOrNull { RectF(it.first).apply { inset(-dp(4f), -dp(4f)) }.contains(x, y) }?.let { it.second(); return }
+                    if (hitA) { sendPi(p.intent); dismissPeek() } else dismissPeek()
+                    return
+                }
                 val di = dropRects.indexOfFirst { RectF(it).apply { inset(-dp(6f), -dp(6f)) }.contains(x, y) }
                 val hitAv = e1.rect(RectF()).contains(x, y)
                 when {
                     dropCard() && di >= 0 -> fireAct(di)
-                    hitA || hitAv -> { sendPi(p.intent); dismissPeek() }
+                    hitA || hitAv -> {
+                        // fäll ut: hela texten och knappar, och låt kortet stanna kvar
+                        peekExpanded = true; peekSpring.snap(0f); peekSpring.target = 1f
+                        removeCallbacks(peekTimeout)
+                        hap(HapticFeedbackConstants.CONTEXT_CLICK)
+                        applyTargets(); kick()
+                    }
                     else -> dismissPeek()
                 }
             }

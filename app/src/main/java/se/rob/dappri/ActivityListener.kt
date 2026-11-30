@@ -181,7 +181,7 @@ class ActivityListener : NotificationListenerService() {
             ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg),
             (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.replace('\n', ' ') ?: "",
             dr, large == null, accent, n.contentIntent, isCall, answer, decline,
-            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime,
+            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime, full = fullText(ex),
         ))
     }
 

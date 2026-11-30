@@ -243,11 +243,11 @@ class MainActivity : Activity() {
         sPop.addView(label("Stäng av Samsungs popupar för alla appar på en gång, så visas nya notiser bara i droppen. Notispanelen och samtalsskärmen fungerar som vanligt.", 13f, 0xB3FFFFFF.toInt(), false).apply { setPadding(0, dp(8), 0, dp(4)) })
         val popState = label("", 13f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, dp(6)) }
         fun headsUpOn(): Boolean = Settings.Global.getInt(contentResolver, "heads_up_notifications_enabled", 1) == 1
-        lateinit var popBtn: Button
+        var popBtn: Button? = null
         fun showPop() {
             val on = headsUpOn()
             popState.text = if (on) "Samsungs popupar: PÅ" else "Samsungs popupar: AV – bara dappri visar nya notiser"
-            if (::popBtn.isInitialized) popBtn.text = if (on) "Stäng av Samsungs popupar" else "Slå på Samsungs popupar igen"
+            popBtn?.text = if (on) "Stäng av Samsungs popupar" else "Slå på Samsungs popupar igen"
         }
         sPop.addView(popState)
         val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
@@ -261,7 +261,7 @@ class MainActivity : Activity() {
                 popState.text = "dappri behöver en engångsbehörighet. Kommandot är kopierat – kör det en gång via adb (t.ex. från Termux), tryck sedan här igen:\n\n$cmd"
             }
         }
-        sPop.addView(popBtn, lp(top = 6))
+        sPop.addView(popBtn!!, lp(top = 6))
         showPop()
 
 

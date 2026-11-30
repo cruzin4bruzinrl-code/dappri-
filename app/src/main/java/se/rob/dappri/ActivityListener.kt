@@ -244,9 +244,27 @@ class ActivityListener : NotificationListenerService() {
             sbn.key, appLabel(pkg), title,
             (ex.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().replace('\n', ' '),
             dr, large == null, accent, n.contentIntent, false, null, null,
-            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime,
+            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime, full = fullText(ex),
         )
         while (Hub.inbox.size > 60) Hub.inbox.remove(Hub.inbox.keys.first())
+    }
+
+    /** Hela texten: lång text, rader eller de senaste meddelandena i en konversation. */
+    @Suppress("DEPRECATION")
+    private fun fullText(ex: android.os.Bundle): String {
+        ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.let { if (it.isNotBlank()) return it.toString() }
+        val msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+        if (!msgs.isNullOrEmpty()) {
+            return msgs.takeLast(6).mapNotNull { b ->
+                (b as? android.os.Bundle)?.let { m ->
+                    val who = m.getCharSequence("sender")?.toString()
+                    val t = m.getCharSequence("text")?.toString() ?: return@let null
+                    if (who.isNullOrBlank()) t else "$who: $t"
+                }
+            }.joinToString("\n")
+        }
+        ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.let { if (it.isNotEmpty()) return it.joinToString("\n") }
+        return ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
     }
 
     private fun actsOf(n: Notification): List<Act> =

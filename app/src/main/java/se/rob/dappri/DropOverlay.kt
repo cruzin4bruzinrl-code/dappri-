@@ -445,7 +445,7 @@ class DropOverlay(
                 else -> dp(76f)
             }
         }
-        openInbox -> { val n = Hub.inboxList().size; dp(54f) + min(5, n) * dp(58f) + dp(8f) }
+        openInbox -> { val ch = inboxContentH(true); dp(52f) + inboxViewport(ch) + dp(8f) }
         openIsMedia -> dp(214f)
         else -> dp(158f)
     }
@@ -919,6 +919,11 @@ class DropOverlay(
             if (fade.step(dt, 0.004f)) moving = true
             if (callSpring.step(dt, d * 0.3f)) moving = true
             if (animKey != null) { if (rowSpring.step(dt, d * 0.3f)) moving = true else animKey = null }
+            if (expandedKey != null) {
+                if (expandSpring.step(dt, 0.002f)) moving = true
+                else if (expandSpring.target == 0f) { expandedKey = null; applyTargets(); moving = true }
+            }
+            if (pendingGone.isNotEmpty() && mode == Mode.OPEN) moving = true
             if (abs(flingV) > dp(40f)) {
                 inboxScroll = (inboxScroll + flingV * dt).coerceIn(0f, maxScroll)
                 flingV *= Math.pow(0.05, dt.toDouble()).toFloat()
@@ -2028,29 +2033,77 @@ class DropOverlay(
 
     /** Notiser som svepts bort men kan ångras i 3 sekunder. */
     private val pendingGone = LinkedHashMap<String, Long>()
+    private val goneFrom = HashMap<String, Float>()
     private val undoRects = mutableListOf<Pair<RectF, String>>()
     private val rowSpring = Spring(0f, 420f, 0.75f)
-    private var animKey: String? = null
     private var crossed = false
+    private val ROW get() = dp(58f)
+    private val GONE_MS = 3000L
+    private val SHRINK_MS = 260L
+
+    /** Utfälld notis i listan. */
+    private var expandedKey: String? = null
+    private val expandSpring = Spring(0f, 240f, 0.9f)
+    private val expActs = mutableListOf<Pair<RectF, () -> Unit>>()
 
     private val purge = object : Runnable {
         override fun run() {
             val now = SystemClock.uptimeMillis()
-            val done = pendingGone.filter { now - it.value >= 3000 }.keys.toList()
-            done.forEach { k -> pendingGone.remove(k); Hub.cancelFn?.invoke(k) }
-            if (pendingGone.isNotEmpty()) postDelayed(this, 250) else content.invalidate()
+            val done = pendingGone.filter { now - it.value >= GONE_MS + SHRINK_MS }.keys.toList()
+            done.forEach { k -> pendingGone.remove(k); goneFrom.remove(k); Hub.cancelFn?.invoke(k) }
+            if (done.isNotEmpty()) { applyTargets(); kick() }
+            if (pendingGone.isNotEmpty()) postDelayed(this, 60)
             content.invalidate()
         }
     }
 
-    private fun swipeAway(key: String) {
+    private fun swipeAway(key: String, fromDx: Float) {
         hap(HapticFeedbackConstants.CONFIRM)
         pendingGone[key] = SystemClock.uptimeMillis()
-        removeCallbacks(purge); postDelayed(purge, 250)
+        goneFrom[key] = fromDx
+        if (expandedKey == key) { expandedKey = null; expandSpring.snap(0f) }
+        removeCallbacks(purge); postDelayed(purge, 60)
+        scheduleTick()
         content.invalidate()
     }
 
-    /** Dapprins notislista: senaste överst, svep för att ta bort (med ångra), tryck för att öppna. */
+    private fun ease(t: Float): Float { val x = t.coerceIn(0f, 1f); return 1f - (1f - x) * (1f - x) * (1f - x) }
+
+    private val innerW get() = screenW - dp(24f) - dp(16f) - dp(70f)
+
+    private fun fullLayout(p: PeekInfo, w: Float): android.text.StaticLayout {
+        tp.textSize = sp(13.5f); tp.typeface = regular; tp.textAlign = Paint.Align.LEFT
+        val s = p.full.ifBlank { p.text }
+        return android.text.StaticLayout.Builder.obtain(s, 0, s.length, tp, max(1, w.toInt()))
+            .setMaxLines(12).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0f, 1.12f).build()
+    }
+
+    private fun expandedExtra(p: PeekInfo): Float =
+        max(0f, fullLayout(p, innerW).height - sp(17f)) + dp(58f)
+
+    /** Radens höjd just nu (med animationer) eller som mål (för kortets storlek). */
+    private fun rowH(p: PeekInfo, target: Boolean, now: Long): Float {
+        val g = pendingGone[p.key]
+        if (g != null) {
+            val t = now - g - GONE_MS
+            return if (t <= 0) ROW else ROW * (1f - ease(t / SHRINK_MS.toFloat()))
+        }
+        if (p.key == expandedKey) {
+            val k = if (target) expandSpring.target else expandSpring.value
+            return ROW + expandedExtra(p) * k.coerceIn(0f, 1f)
+        }
+        return ROW
+    }
+
+    private fun inboxContentH(target: Boolean): Float {
+        val now = SystemClock.uptimeMillis()
+        return Hub.inboxList().sumOf { rowH(it, target, now).toDouble() }.toFloat()
+    }
+
+    private fun inboxViewport(contentH: Float): Float =
+        min(contentH, if (expandedKey != null) max(ROW * 5, screenH * 0.6f) else ROW * 5)
+
+    /** Dapprins notislista: tryck för att fälla ut, svep för att ta bort (med ångra). */
     private fun cardInbox(c: Canvas, r: RectF, al: Float) {
         val list = Hub.inboxList()
         val shown = list.size - pendingGone.size
@@ -2059,81 +2112,142 @@ class DropOverlay(
         btnClear.set(r.right - dp(16f) - dp(100f), r.top + dp(10f), r.right - dp(16f), r.top + dp(42f))
         fill.color = fadeC(0x1FFFFFFF, al); c.drawRoundRect(btnClear, dp(16f), dp(16f), fill)
         centerText(c, "Rensa alla", btnClear.centerX(), btnClear.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, dp(90f), al)
-        rowRects.clear(); rowKeys.clear(); undoRects.clear()
+        rowRects.clear(); rowKeys.clear(); undoRects.clear(); expActs.clear()
         val now = SystemClock.uptimeMillis()
         val listTop = r.top + dp(52f)
-        val listH = min(5, list.size) * dp(58f)
+        val contentH = inboxContentH(false)
+        val listH = min(r.bottom - dp(8f) - listTop, contentH).coerceAtLeast(0f)
         listArea.set(r.left, listTop, r.right, listTop + listH)
-        maxScroll = max(0f, list.size * dp(58f) - listH)
+        maxScroll = max(0f, contentH - listH)
         inboxScroll = inboxScroll.coerceIn(0f, maxScroll)
         c.save()
         c.clipRect(r.left, listTop - dp(2f), r.right, listTop + listH)
-        list.forEachIndexed { i, p ->
-            val y0 = listTop + i * dp(58f) - inboxScroll
-            if (y0 > listTop + listH || y0 + dp(54f) < listTop) return@forEachIndexed
-            val base = RectF(r.left + dp(8f), y0, r.right - dp(8f), y0 + dp(54f))
+        var y = listTop - inboxScroll
+        for (p in list) {
+            val h = rowH(p, false, now)
+            val y0 = y; y += h
+            if (h < 1f || y0 > listTop + listH || y0 + h < listTop) continue
+            val base = RectF(r.left + dp(8f), y0, r.right - dp(8f), y0 + h - dp(4f))
             rowRects += RectF(base); rowKeys += p.key
             val gone = pendingGone[p.key]
-            if (gone != null) {
-                // borttagen: tydlig rad med nedräkning och Ångra
-                val left = 1f - ((now - gone) / 3000f).coerceIn(0f, 1f)
-                fill.color = fadeC(0x14FFFFFF, al); c.drawRoundRect(base, dp(18f), dp(18f), fill)
-                fill.color = fadeC(0x1FEF4444, al)
-                c.drawRoundRect(RectF(base.left, base.top, base.left + base.width() * left, base.bottom), dp(18f), dp(18f), fill)
-                icon(c, R.drawable.ic_check, base.left + dp(26f), base.centerY(), dp(20f), fadeC(0xFF86EFAC.toInt(), al))
-                text(c, "Borttagen", base.left + dp(46f), base.centerY() + sp(4.5f), 13.5f, Color.WHITE, bold, dp(120f), al)
-                val ub = RectF(base.right - dp(96f), base.top + dp(9f), base.right - dp(10f), base.bottom - dp(9f))
-                fill.color = fadeC(Color.WHITE, al); c.drawRoundRect(ub, ub.height() / 2, ub.height() / 2, fill)
-                centerText(c, "Ångra", ub.centerX(), ub.centerY() + sp(4.5f), 13f, 0xFF111111.toInt(), bold, dp(80f), al)
-                undoRects += ub to p.key
-                return@forEachIndexed
-            }
+            if (gone != null) { goneRow(c, base, p, now - gone, al); continue }
             val dx = when (p.key) { swipeKey -> rowDx; animKey -> rowSpring.value; else -> 0f }
             if (dx != 0f) {
-                // röd bakgrund med papperskorg avslöjas bakom raden
                 val k = (abs(dx) / dp(110f)).coerceIn(0f, 1f)
                 fill.color = Color.argb((255 * al * (0.25f + 0.6f * k)).toInt(), 239, 68, 68)
                 c.drawRoundRect(base, dp(18f), dp(18f), fill)
                 val ix = if (dx > 0) base.left + dp(30f) else base.right - dp(30f)
-                icon(c, R.drawable.ic_close, ix, base.centerY() - if (k >= 1f) dp(7f) else 0f, dp(22f) * (0.8f + 0.3f * k), fadeC(Color.WHITE, al))
-                if (k >= 1f) centerText(c, "Släpp", ix, base.centerY() + dp(16f), 10.5f, Color.WHITE, bold, dp(60f), al)
+                icon(c, R.drawable.ic_close, ix, base.top + dp(27f) - if (k >= 1f) dp(7f) else 0f, dp(22f) * (0.8f + 0.3f * k), fadeC(Color.WHITE, al))
+                if (k >= 1f) centerText(c, "Släpp", ix, base.top + dp(27f) + dp(16f), 10.5f, Color.WHITE, bold, dp(60f), al)
             }
             val rr = RectF(base).apply { offset(dx, 0f) }
-            fill.color = fadeC(0xFF26262A.toInt(), al); c.drawRoundRect(rr, dp(18f), dp(18f), fill)
-            avatarIn(c, p, rr.left + dp(30f), rr.centerY(), dp(17f), al)
-            val tx = rr.left + dp(56f); val tw = rr.right - dp(14f) - tx
-            val tm = rel(p.time)
-            text(c, tm, rr.right - dp(14f), rr.top + dp(9f) + sp(10f), 10.5f, 0x77FFFFFF.toInt(), regular, dp(56f), al, alignRight = true)
-            text(c, "${p.app} · ${p.title}", tx, rr.top + dp(9f) + sp(11f), 13.5f, Color.WHITE, bold, tw - textW(tm, 10.5f, regular) - dp(8f), al)
-            text(c, p.text, tx, rr.top + dp(9f) + sp(28f), 12.5f, 0xB3FFFFFF.toInt(), regular, tw, al)
+            drawRow(c, rr, p, al)
         }
         c.restore()
         if (maxScroll > 0f) {
-            // skrollindikator
-            val th = listH * listH / (list.size * dp(58f))
+            val th = max(dp(24f), listH * listH / contentH)
             val ty = listTop + (listH - th) * (inboxScroll / maxScroll)
             fill.color = fadeC(0x55FFFFFF, al)
             c.drawRoundRect(r.right - dp(5f), ty, r.right - dp(2f), ty + th, dp(2f), dp(2f), fill)
         }
     }
 
+    private fun drawRow(c: Canvas, rr: RectF, p: PeekInfo, al: Float) {
+        val exp = if (p.key == expandedKey) expandSpring.value.coerceIn(0f, 1f) else 0f
+        fill.color = fadeC(if (exp > 0f) 0xFF2E2E33.toInt() else 0xFF26262A.toInt(), al); c.drawRoundRect(rr, dp(18f), dp(18f), fill)
+        avatarIn(c, p, rr.left + dp(30f), rr.top + dp(27f), dp(17f), al)
+        val tx = rr.left + dp(56f); val tw = rr.right - dp(14f) - tx
+        val tm = rel(p.time)
+        text(c, tm, rr.right - dp(14f), rr.top + dp(9f) + sp(10f), 10.5f, 0x77FFFFFF.toInt(), regular, dp(56f), al, alignRight = true)
+        text(c, "${p.app} · ${p.title}", tx, rr.top + dp(9f) + sp(11f), 13.5f, Color.WHITE, bold, tw - textW(tm, 10.5f, regular) - dp(8f), al)
+        if (exp <= 0.01f) {
+            text(c, p.text, tx, rr.top + dp(9f) + sp(28f), 12.5f, 0xB3FFFFFF.toInt(), regular, tw, al)
+            return
+        }
+        // utfälld: hela texten tonar in, knappar längst ner
+        c.save()
+        c.clipRect(rr)
+        val lay = fullLayout(p, min(tw, innerW))
+        tp.color = fadeC(0xD9FFFFFF.toInt(), al * exp)
+        c.translate(tx, rr.top + dp(9f) + sp(15f)); lay.draw(c)
+        c.restore()
+        if (exp < 0.6f) return
+        val ba = al * ((exp - 0.6f) / 0.4f)
+        val by = rr.bottom - dp(46f)
+        val btns = mutableListOf<Pair<String, () -> Unit>>()
+        btns += "Öppna" to { sendPi(p.intent); openInbox = false; setMode(collapsedMode()) }
+        p.actions.filter { !it.input && it.pi != null }.take(2).forEach { a -> btns += a.title to { hap(HapticFeedbackConstants.CONFIRM); sendPi(a.pi) } }
+        btns += "Ta bort" to { swipeAway(p.key, 0f) }
+        val gap = dp(8f)
+        val bw = (rr.width() - dp(24f) - gap * (btns.size - 1)) / btns.size
+        btns.forEachIndexed { i, (label, act) ->
+            val br = RectF(rr.left + dp(12f) + i * (bw + gap), by, rr.left + dp(12f) + i * (bw + gap) + bw, by + dp(38f))
+            val primary = i == 0
+            fill.color = fadeC(if (primary) Color.WHITE else 0x26FFFFFF, ba); c.drawRoundRect(br, dp(19f), dp(19f), fill)
+            centerText(c, label, br.centerX(), br.centerY() + sp(4.5f), 12.5f, if (primary) 0xFF111111.toInt() else Color.WHITE, bold, bw - dp(10f), ba)
+            expActs += br to act
+        }
+    }
+
+    /** Borttagen rad: glider ut, ångra tonar in, nedräkningen rinner jämnt, raden krymper ihop. */
+    private fun goneRow(c: Canvas, base: RectF, p: PeekInfo, t: Long, al: Float) {
+        val slide = (t / 240f).coerceIn(0f, 1f)
+        if (slide < 1f) {
+            val from = goneFrom[p.key] ?: 0f
+            val dir = if (from < 0f) -1f else 1f
+            val dx = from + (dir * base.width() * 1.1f - from) * ease(slide)
+            fill.color = Color.argb((255 * al * 0.85f * (1f - slide)).toInt(), 239, 68, 68)
+            c.drawRoundRect(base, dp(18f), dp(18f), fill)
+            drawRow(c, RectF(base).apply { offset(dx, 0f) }, p, al * (1f - slide * 0.5f))
+        }
+        val inA = ((t - 120) / 260f).coerceIn(0f, 1f)
+        val shrink = ((t - GONE_MS) / SHRINK_MS.toFloat()).coerceIn(0f, 1f)
+        val a = al * ease(inA) * (1f - shrink)
+        if (a <= 0.01f) return
+        val left = 1f - (t.toFloat() / GONE_MS).coerceIn(0f, 1f)
+        fill.color = fadeC(0x14FFFFFF, a); c.drawRoundRect(base, dp(18f), dp(18f), fill)
+        c.save()
+        path.reset(); path.addRoundRect(base, dp(18f), dp(18f), Path.Direction.CW); c.clipPath(path)
+        fill.color = fadeC(0x24FFFFFF, a)
+        c.drawRect(base.left, base.top, base.left + base.width() * left, base.bottom, fill)
+        c.restore()
+        val cy0 = base.centerY()
+        icon(c, R.drawable.ic_check, base.left + dp(26f), cy0, dp(20f), fadeC(0xFF86EFAC.toInt(), a))
+        text(c, "Borttagen", base.left + dp(46f), cy0 + sp(4.5f), 13.5f, Color.WHITE, bold, dp(120f), a)
+        val ub = RectF(base.right - dp(96f), cy0 - dp(17f), base.right - dp(10f), cy0 + dp(17f))
+        fill.color = fadeC(Color.WHITE, a); c.drawRoundRect(ub, ub.height() / 2, ub.height() / 2, fill)
+        centerText(c, "Ångra", ub.centerX(), ub.centerY() + sp(4.5f), 13f, 0xFF111111.toInt(), bold, dp(80f), a)
+        if (shrink <= 0f) undoRects += ub to p.key
+    }
+
     private fun tapInbox(x: Float, y: Float, hitA: Boolean) {
         undoRects.firstOrNull { RectF(it.first).apply { inset(-dp(6f), -dp(6f)) }.contains(x, y) }?.let {
-            pendingGone.remove(it.second); hap(HapticFeedbackConstants.CONTEXT_CLICK); content.invalidate(); return
+            pendingGone.remove(it.second); goneFrom.remove(it.second)
+            hap(HapticFeedbackConstants.CONTEXT_CLICK); applyTargets(); kick(); content.invalidate(); return
         }
+        expActs.firstOrNull { RectF(it.first).apply { inset(-dp(4f), -dp(4f)) }.contains(x, y) }?.let { it.second(); content.invalidate(); return }
         if (btnClear.contains(x, y)) {
             hap(HapticFeedbackConstants.CONFIRM)
             Hub.inboxList().map { it.key }.forEach { Hub.cancelFn?.invoke(it) }
-            pendingGone.clear()
+            pendingGone.clear(); goneFrom.clear(); expandedKey = null
             openInbox = false; setMode(collapsedMode()); return
         }
         val i = rowRects.indexOfFirst { it.contains(x, y) }
         if (i >= 0 && rowKeys[i] !in pendingGone) {
-            val p = Hub.inboxList().firstOrNull { it.key == rowKeys[i] }
-            sendPi(p?.intent)
-            openInbox = false; setMode(collapsedMode()); return
+            val key = rowKeys[i]
+            hap(HapticFeedbackConstants.CONTEXT_CLICK)
+            if (key == expandedKey && expandSpring.target > 0f) {
+                expandSpring.target = 0f
+            } else {
+                expandedKey = key; expandSpring.snap(0f); expandSpring.target = 1f
+                // se till att den utfällda raden syns
+                var top = 0f
+                for (p in Hub.inboxList()) { if (p.key == key) break; top += rowH(p, true, SystemClock.uptimeMillis()) }
+                inboxScroll = min(inboxScroll, top)
+            }
+            applyTargets(); kick(); return
         }
-        if (!hitA) { openInbox = false; setMode(collapsedMode()) }
+        if (!hitA) { expandedKey = null; expandSpring.snap(0f); openInbox = false; setMode(collapsedMode()) }
     }
 
     // ---------- touch ----------
@@ -2233,7 +2347,7 @@ class DropOverlay(
                 vt?.recycle(); vt = null
                 val key = swipeKey
                 if (key != null && moved && rowDx != 0f) {
-                    if (abs(rowDx) > dp(110f)) swipeAway(key)
+                    if (abs(rowDx) > dp(110f)) swipeAway(key, rowDx)
                     else { rowSpring.snap(rowDx); rowSpring.target = 0f; animKey = key; kick() }
                     swipeKey = null; rowDx = 0f; crossed = false; content.invalidate()
                     canPull = false; canDrag = false; return true

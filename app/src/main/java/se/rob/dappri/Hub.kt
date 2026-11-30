@@ -85,6 +85,7 @@ class PeekInfo(
     val app: String = label,
     val actions: List<Act> = emptyList(),
     val time: Long = System.currentTimeMillis(),
+    val full: String = text,
 ) {
     /** Har avsändarbild → Droppkortet, annars Meniskkortet. */
     val avatar get() = !tint && drawable != null && !call

@@ -143,7 +143,7 @@ class Cfg {
     var bounce = "med"; var speed = "normal"
     var stretch = true; var haptic = true; var autoHide = true
     var showArt = true; var showTitle = true; var showTime = true
-    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false
+    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true
 
     fun load(p: android.content.SharedPreferences) {
         size = p.getInt("c_size", 100); width = p.getInt("c_width", 100); round = p.getInt("c_round", 100)
@@ -156,6 +156,7 @@ class Cfg {
         showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
         nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
+        inbox = p.getBoolean("c_inbox", true)
     }
 
     /** Färg på förlopp och detaljer: vit i neutral ton, omslagets färg, eller egen färg. */
@@ -232,6 +233,11 @@ object Hub {
     }
 
     fun clearPeeks() { peeks.clear(); peekSel = 0; peek = null }
+
+    /** Alla vanliga notiser som ligger kvar – dapprins egen notislista. */
+    val inbox = LinkedHashMap<String, PeekInfo>()
+    var cancelFn: ((String) -> Unit)? = null
+    fun inboxList(): List<PeekInfo> = if (cfg.inbox) inbox.values.reversed() else emptyList()
     var peekOn = true
     private var demoPlaying = true
     private var demoPos = 92_000L

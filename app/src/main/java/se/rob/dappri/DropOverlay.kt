@@ -14,6 +14,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -362,8 +363,12 @@ class DropOverlay(
         if (style == "orb") postDelayed(tuck, 4000)
     }
 
+    private var openInbox = false
+    private fun acts() = (if (Hub.currentMedia() != null) 1 else 0) + (if (Hub.currentLives().isNotEmpty()) 1 else 0)
+    private fun inboxOnly() = acts() == 0 && Hub.inboxList().isNotEmpty()
+
     private fun collapsedMode(): Mode {
-        val count = (if (Hub.currentMedia() != null) 1 else 0) + (if (Hub.currentLives().isNotEmpty()) 1 else 0)
+        val count = acts() + (if (inboxOnly()) 1 else 0)
         return when {
             landscape || count == 0 || suppressed() -> Mode.HIDDEN
             count == 1 -> Mode.COMPACT
@@ -381,7 +386,8 @@ class DropOverlay(
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN
             peek != null && (peek.call || (!suppressed() && !sleeping())) -> Mode.PEEK
             suppressed() -> Mode.HIDDEN
-            mode == Mode.OPEN && ((openIsMedia && media != null) || (!openIsMedia && lives.isNotEmpty())) -> Mode.OPEN
+            mode == Mode.OPEN && openInbox && Hub.inboxList().isNotEmpty() -> Mode.OPEN
+            mode == Mode.OPEN && !openInbox && ((openIsMedia && media != null) || (!openIsMedia && lives.isNotEmpty())) -> Mode.OPEN
             else -> collapsedMode()
         }
         if (peek !== shownPeek) {
@@ -439,6 +445,7 @@ class DropOverlay(
                 else -> dp(100f)
             }
         }
+        openInbox -> { val n = Hub.inboxList().size; dp(56f) + min(5, n) * dp(60f) + (if (n > 5) dp(26f) else dp(8f)) }
         openIsMedia -> dp(214f)
         else -> dp(158f)
     }
@@ -501,7 +508,7 @@ class DropOverlay(
         return s * lim * (1f - kotlin.math.exp(-abs(dv) / lim))
     }
 
-    private fun mediaOpen() = mode == Mode.OPEN && openIsMedia && Hub.currentMedia() != null
+    private fun mediaOpen() = mode == Mode.OPEN && !openInbox && openIsMedia && Hub.currentMedia() != null
     private fun bloom() = mediaOpen()
 
     /** Höjden på ön i statusraden. */
@@ -834,6 +841,10 @@ class DropOverlay(
             if (style == "bar" && (mode == Mode.COMPACT || mode == Mode.SPLIT)) {
                 touchRegion.op((screenW * 0.3f).toInt(), 0, (screenW * 0.7f).toInt(), (sbH * 0.6f).toInt() - params.y, android.graphics.Region.Op.UNION)
             }
+            if (!btnBadge.isEmpty) {
+                touchRegion.op((btnBadge.left - params.x).toInt() - dp(10f).toInt(), (btnBadge.top - params.y).toInt() - dp(10f).toInt(),
+                    (btnBadge.right - params.x).toInt() + dp(10f).toInt(), (btnBadge.bottom - params.y).toInt() + dp(10f).toInt(), android.graphics.Region.Op.UNION)
+            }
             // medan man drar: hela skärmen så fingret inte tappas
             if (dragging || pullX != 0f || pullY != 0f) touchRegion.set(0, 0, params.width, params.height)
         }
@@ -964,7 +975,7 @@ class DropOverlay(
             rA.left = max(rA.left, 0f); rA.right = min(rA.right, screenW.toFloat())
         }
         when (mode) {
-            Mode.OPEN -> {
+            Mode.OPEN -> if (openInbox) { cardInbox(c, rA, al); return } else {
                 if (openIsMedia && media != null) {
                     when (style) {
                         "halo" -> discMedia(c, rA, media, al)
@@ -993,6 +1004,9 @@ class DropOverlay(
         }
         val m1 = media
         val l1 = if (compact && media == null) live else null
+        btnBadge.setEmpty()
+        if (inboxOnly()) { inboxMini(c, rA, al); return }
+        badge(c, rA, al)
         when (style) {
             "halo" -> halo(c, media, live, al)
             "orb" -> {
@@ -1038,16 +1052,8 @@ class DropOverlay(
         fill.color = color; c.drawOval(rr, fill)
     }
 
-    private fun playGlyph(c: Canvas, x: Float, y: Float, s: Float, playing: Boolean, color: Int) {
-        fill.color = color
-        if (playing) {
-            c.drawRoundRect(x - s * 0.5f, y - s * 0.55f, x - s * 0.15f, y + s * 0.55f, s * 0.1f, s * 0.1f, fill)
-            c.drawRoundRect(x + s * 0.15f, y - s * 0.55f, x + s * 0.5f, y + s * 0.55f, s * 0.1f, s * 0.1f, fill)
-        } else {
-            path.reset(); path.moveTo(x - s * 0.35f, y - s * 0.6f); path.lineTo(x + s * 0.6f, y); path.lineTo(x - s * 0.35f, y + s * 0.6f); path.close()
-            c.drawPath(path, fill)
-        }
-    }
+    private fun playGlyph(c: Canvas, x: Float, y: Float, s: Float, playing: Boolean, color: Int) =
+        icon(c, if (playing) R.drawable.ic_pause else R.drawable.ic_play, x, y, s * 2.7f, color)
 
     /** Tre kontroller i rad med valfri mittpunkt och avstånd. */
     private fun controlsRow(c: Canvas, mx: Float, y: Float, gap: Float, m: MediaInfo, al: Float, small: Float = dp(22f), big: Float = dp(28f)) {
@@ -1296,7 +1302,7 @@ class DropOverlay(
     private fun satellite(c: Canvas, r: RectF, l: LiveInfo, al: Float) {
         fill.color = fadeC(l.accent, al * 0.25f)
         c.drawOval(r, fill)
-        clockGlyph(c, r.centerX(), r.centerY(), r.height() * 0.5f, fadeC(l.accent, al))
+        liveGlyph(c, l, r.centerX(), r.centerY(), r.height() * 0.5f, fadeC(l.accent, al))
     }
 
     /** Kantflöde: ikon i den synliga halvan av bulan. */
@@ -1315,7 +1321,7 @@ class DropOverlay(
             if (cfg.showTitle) text(c, m.title, tx, base, fz, Color.WHITE, bold, leftEnd - tx, al)
         } else if (l != null) {
             fill.color = fadeC(l.accent, al * 0.25f); c.drawCircle(icx, r.centerY(), s / 2, fill)
-            clockGlyph(c, icx, r.centerY(), s * 0.7f, fadeC(l.accent, al))
+            liveGlyph(c, l, icx, r.centerY(), s * 0.7f, fadeC(l.accent, al))
             text(c, l.title, icx + s / 2 + dp(6f), base, 11.5f, Color.WHITE, bold, leftEnd - (icx + s / 2 + dp(6f)), al)
         }
         val rs = cx + hr + dp(7f); val re = r.right - dp(9f)
@@ -1323,7 +1329,7 @@ class DropOverlay(
         val tt = rl?.timeText()
         when {
             right != null -> {
-                clockGlyph(c, rs + dp(7f), r.centerY(), dp(13f), fadeC(right.accent, al))
+                liveGlyph(c, right, rs + dp(7f), r.centerY(), dp(13f), fadeC(right.accent, al))
                 text(c, tt ?: right.title, re, base, 11.5f, right.accent, bold, re - rs - dp(18f), al, alignRight = true)
             }
             m != null && Hub.cfg.showTime && m.durationMs > 0 && !m.playing ->
@@ -1359,7 +1365,7 @@ class DropOverlay(
             val rem = if (m.durationMs > 0) "-" + Fmt.dur(m.durationMs - m.position()) else ""
             if (cfg.showTime && rem.isNotEmpty()) { text(c, rem, x, base, 11.5f * fsF, m.accent, bold, dp(60f), al); x += textW(rem, 11.5f * fsF, bold) + dp(6f) }
         } else if (l != null) {
-            clockGlyph(c, x + s / 2, r.centerY(), s * 0.8f, fadeC(l.accent, al)); x += s + dp(5f)
+            liveGlyph(c, l, x + s / 2, r.centerY(), s * 0.8f, fadeC(l.accent, al)); x += s + dp(5f)
             text(c, l.timeText() ?: l.title, x, base, 11.5f * fsF, l.accent, bold, r.right - x - dp(8f), al)
         }
         if (right != null) {
@@ -1433,7 +1439,7 @@ class DropOverlay(
         } else if (l != null) {
             fill.color = fadeC(l.accent, al * 0.25f)
             c.drawCircle(icx, icy, s / 2, fill)
-            clockGlyph(c, icx, icy, s * 0.75f, fadeC(l.accent, al))
+            liveGlyph(c, l, icx, icy, s * 0.75f, fadeC(l.accent, al))
         }
     }
 
@@ -1473,19 +1479,30 @@ class DropOverlay(
         }
     }
 
-    private fun noteGlyph(c: Canvas, x: Float, y: Float, s: Float, color: Int) {
-        fill.color = color
-        c.drawCircle(x - s * 0.25f, y + s * 0.3f, s * 0.22f, fill)
-        c.drawRect(x - s * 0.08f, y - s * 0.45f, x + s * 0.02f, y + s * 0.3f, fill)
-        c.drawRect(x - s * 0.08f, y - s * 0.45f, x + s * 0.35f, y - s * 0.32f, fill)
+    private val icCache = HashMap<Int, android.graphics.drawable.Drawable>()
+
+    /** Ritar en riktig vektorikon, tonad. */
+    private fun icon(c: Canvas, res: Int, x: Float, y: Float, size: Float, color: Int) {
+        val dr = icCache.getOrPut(res) { context.getDrawable(res)!!.mutate() }
+        dr.setTint(color)
+        dr.setBounds((x - size / 2).toInt(), (y - size / 2).toInt(), (x + size / 2).toInt(), (y + size / 2).toInt())
+        dr.draw(c)
     }
 
-    private fun clockGlyph(c: Canvas, x: Float, y: Float, s: Float, color: Int) {
-        fill.color = color; fill.style = Paint.Style.STROKE; fill.strokeWidth = s * 0.14f; fill.strokeCap = Paint.Cap.ROUND
-        c.drawCircle(x, y, s * 0.42f, fill)
-        c.drawLine(x, y, x, y - s * 0.24f, fill)
-        c.drawLine(x, y, x + s * 0.18f, y + s * 0.1f, fill)
-        fill.style = Paint.Style.FILL
+    private fun noteGlyph(c: Canvas, x: Float, y: Float, s: Float, color: Int) = icon(c, R.drawable.ic_music, x, y, s * 1.7f, color)
+
+    private fun clockGlyph(c: Canvas, x: Float, y: Float, s: Float, color: Int) = icon(c, R.drawable.ic_timer, x, y, s * 1.15f, color)
+
+    private val appIcons = HashMap<String, android.graphics.drawable.Drawable?>()
+
+    /** Appens egen ikon för en pågående aktivitet (t.ex. Klockans timerikon), annars timerikon. */
+    private fun liveGlyph(c: Canvas, l: LiveInfo, x: Float, y: Float, s: Float, color: Int) {
+        val dr = appIcons.getOrPut(l.key) { try { l.icon?.loadDrawable(context)?.mutate() } catch (e: Exception) { null } }
+        if (dr == null) { clockGlyph(c, x, y, s, color); return }
+        val size = s * 1.05f
+        dr.setTint(color)
+        dr.setBounds((x - size / 2).toInt(), (y - size / 2).toInt(), (x + size / 2).toInt(), (y + size / 2).toInt())
+        dr.draw(c)
     }
 
     private fun bars(c: Canvas, right: Float, cyy: Float, color: Int, playing: Boolean, al: Float) {
@@ -1528,7 +1545,7 @@ class DropOverlay(
         val icx = r.left + p + s / 2
         fill.color = fadeC(l.accent, al * 0.22f)
         c.drawCircle(icx, r.centerY(), s / 2, fill)
-        clockGlyph(c, icx, r.centerY(), s * 0.8f, fadeC(l.accent, al))
+        liveGlyph(c, l, icx, r.centerY(), s * 0.8f, fadeC(l.accent, al))
         val time = l.timeText()
         var right = r.right - dp(12f)
         if (time != null) {
@@ -1587,18 +1604,8 @@ class DropOverlay(
         }
     }
 
-    private fun skipGlyph(c: Canvas, x: Float, y: Float, s: Float, forward: Boolean, color: Int) {
-        fill.color = color
-        val dir = if (forward) 1f else -1f
-        path.reset()
-        path.moveTo(x - dir * s * 0.7f, y - s)
-        path.lineTo(x + dir * s * 0.5f, y)
-        path.lineTo(x - dir * s * 0.7f, y + s)
-        path.close()
-        c.drawPath(path, fill)
-        val bx = x + dir * s * 0.62f
-        c.drawRect(min(bx, bx + dir * s * 0.28f), y - s, max(bx, bx + dir * s * 0.28f), y + s, fill)
-    }
+    private fun skipGlyph(c: Canvas, x: Float, y: Float, s: Float, forward: Boolean, color: Int) =
+        icon(c, if (forward) R.drawable.ic_next else R.drawable.ic_prev, x, y, s * 2.6f, color)
 
     private fun cardLive(c: Canvas, r: RectF, l: LiveInfo, al: Float) {
         val p = dp(20f)
@@ -1702,8 +1709,7 @@ class DropOverlay(
             val rr = extras[i + 1].rect(RectF())
             if (rr.width() < dp(16f)) return@forEachIndexed
             dropRects += RectF(rr)
-            val g = if (act.input) "↩" else "✓"
-            text(c, g, rr.centerX() - textW(g, 16f, bold) / 2, rr.centerY() + sp(5.5f), 16f, Color.WHITE, bold, rr.width(), al)
+            icon(c, if (act.input) R.drawable.ic_reply else R.drawable.ic_check, rr.centerX(), rr.centerY(), rr.width() * 0.46f, fadeC(Color.WHITE, al))
             val lab = act.title
             tp.textSize = sp(10f)
             val lw = min(textW(lab, 10f, bold), dp(84f))
@@ -1727,8 +1733,10 @@ class DropOverlay(
         c.restore()
         centerText(c, p.title, r.centerX(), r.top + dp(16f) + sp(14f), 16f, Color.WHITE, bold, r.width() - dp(60f), al)
         centerText(c, p.text.ifEmpty { "Ringer" }, r.centerX(), r.top + dp(16f) + sp(31f), 11.5f, 0x99FFFFFF.toInt(), regular, r.width() - dp(80f), al)
-        text(c, "‹ AVVISA", r.left + dp(24f), r.bottom - dp(24f), 11f, 0xFFFCA5A5.toInt(), bold, dp(90f), al)
-        text(c, "SVARA ›", r.right - dp(24f), r.bottom - dp(24f), 11f, 0xFF86EFAC.toInt(), bold, dp(90f), al, alignRight = true)
+        icon(c, R.drawable.ic_call_end, r.left + dp(34f), r.bottom - dp(30f), dp(22f), fadeC(0xFFFCA5A5.toInt(), al))
+        text(c, "AVVISA", r.left + dp(52f), r.bottom - dp(26f), 11f, 0xFFFCA5A5.toInt(), bold, dp(70f), al)
+        icon(c, R.drawable.ic_call, r.right - dp(34f), r.bottom - dp(30f), dp(20f), fadeC(0xFF86EFAC.toInt(), al))
+        text(c, "SVARA", r.right - dp(52f), r.bottom - dp(26f), 11f, 0xFF86EFAC.toInt(), bold, dp(70f), al, alignRight = true)
         val bx = r.centerX() + v.coerceIn(-maxDx, maxDx); val by = r.bottom - dp(30f)
         val br = dp(21f)
         fill.color = fadeC(0x4DFFFFFF, al); c.drawCircle(bx, by, br + dp(3f), fill)
@@ -1838,6 +1846,106 @@ class DropOverlay(
         controlsRow(c, tx + tw / 2, r.top + r.height() * 0.66f, min(dp(56f), tw / 2 - dp(8f)), m, al, dp(20f), dp(27f))
     }
 
+    // ---------- notislistan ----------
+
+    private val btnBadge = RectF()
+    private val btnClear = RectF()
+    private val rowRects = mutableListOf<RectF>()
+    private val rowKeys = mutableListOf<String>()
+    private var swipeRow = -1
+    private var rowDx = 0f
+
+    private fun badgeHit(x: Float, y: Float) = !btnBadge.isEmpty && RectF(btnBadge).apply { inset(-dp(10f), -dp(10f)) }.contains(x, y)
+
+    /** Var märket med antal notiser sitter i varje stil. */
+    private fun badgeSpot(r: RectF): PointF = when (style) {
+        "halo", "bar" -> PointF(cx + hr + dp(16f), cy)
+        "tide" -> PointF(screenW / 2f, lineY - dp(22f))
+        "edge" -> if (leftSide()) PointF(r.right - dp(8f), r.top + dp(4f)) else PointF(r.left + dp(8f), r.top + dp(4f))
+        "corner" -> PointF(r.centerX() + (if (leftSide()) dp(10f) else -dp(10f)), r.centerY() - r.height() * 0.48f)
+        else -> PointF(r.right - dp(4f), r.top + dp(3f))
+    }
+
+    private fun badge(c: Canvas, r: RectF, al: Float) {
+        val n = Hub.inboxList().size
+        if (n == 0 || r.width() < dp(8f)) return
+        val p = badgeSpot(r)
+        val t = if (n > 99) "99+" else n.toString()
+        val w = max(dp(18f), textW(t, 10f, bold) + dp(10f)); val h = dp(18f)
+        btnBadge.set(p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2)
+        fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawRoundRect(RectF(btnBadge).apply { inset(-dp(2f), -dp(2f)) }, h, h, fill)
+        fill.color = fadeC(Color.WHITE, al); c.drawRoundRect(btnBadge, h / 2, h / 2, fill)
+        text(c, t, p.x - textW(t, 10f, bold) / 2, p.y + sp(3.6f), 10f, 0xFF111111.toInt(), bold, w, al)
+    }
+
+    /** Bara notiser, inga aktiviteter: appikoner och antal. */
+    private fun inboxMini(c: Canvas, r: RectF, al: Float) {
+        val list = Hub.inboxList()
+        val n = list.size
+        if (style == "halo" || style == "bar" || style == "tide" || r.width() < dp(60f)) {
+            val p = badgeSpot(r)
+            val t = n.toString()
+            val w = dp(30f) + textW(t, 11f, bold); val h = dp(22f)
+            btnBadge.set(p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2)
+            fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawRoundRect(btnBadge, h / 2, h / 2, fill)
+            icon(c, R.drawable.ic_bell, btnBadge.left + dp(12f), p.y, dp(13f), fadeC(Color.WHITE, al))
+            text(c, t, btnBadge.left + dp(21f), p.y + sp(4f), 11f, Color.WHITE, bold, w, al)
+            return
+        }
+        val s = min(r.height() - dp(8f), dp(22f))
+        var x = r.left + dp(6f) + s / 2
+        list.take(3).forEach { p ->
+            fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawCircle(x, r.centerY(), s / 2 + dp(1.5f), fill)
+            avatarIn(c, p, x, r.centerY(), s / 2, al)
+            x += s * 0.72f
+        }
+        val t = if (n == 1) "1 notis" else "$n notiser"
+        val tx = x + s / 2 - dp(2f)
+        text(c, t, tx, r.centerY() + sp(4f), 11.5f, Color.WHITE, bold, r.right - tx - dp(8f), al)
+        btnBadge.set(r)
+    }
+
+    /** Dapprins notislista: senaste överst, svep för att ta bort, tryck för att öppna. */
+    private fun cardInbox(c: Canvas, r: RectF, al: Float) {
+        val list = Hub.inboxList()
+        text(c, "Notiser", r.left + dp(20f), r.top + dp(20f) + sp(11f), 16f, Color.WHITE, bold, dp(120f), al)
+        text(c, list.size.toString(), r.left + dp(20f) + textW("Notiser", 16f, bold) + dp(8f), r.top + dp(20f) + sp(11f), 13f, 0x88FFFFFF.toInt(), bold, dp(40f), al)
+        btnClear.set(r.right - dp(16f) - dp(100f), r.top + dp(12f), r.right - dp(16f), r.top + dp(44f))
+        fill.color = fadeC(0x1FFFFFFF, al); c.drawRoundRect(btnClear, dp(16f), dp(16f), fill)
+        centerText(c, "Rensa alla", btnClear.centerX(), btnClear.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, dp(90f), al)
+        rowRects.clear(); rowKeys.clear()
+        list.take(5).forEachIndexed { i, p ->
+            val y0 = r.top + dp(54f) + i * dp(60f)
+            val dx = if (i == swipeRow) rowDx else 0f
+            val rr = RectF(r.left + dp(8f) + dx, y0, r.right - dp(8f) + dx, y0 + dp(56f))
+            rowRects += RectF(r.left + dp(8f), y0, r.right - dp(8f), y0 + dp(56f)); rowKeys += p.key
+            val fade = (1f - abs(dx) / dp(160f)).coerceIn(0.2f, 1f)
+            fill.color = fadeC(0x0FFFFFFF, al * fade); c.drawRoundRect(rr, dp(18f), dp(18f), fill)
+            avatarIn(c, p, rr.left + dp(30f), rr.centerY(), dp(18f), al * fade)
+            val tx = rr.left + dp(58f); val tw = rr.right - dp(14f) - tx
+            val tm = rel(p.time)
+            text(c, tm, rr.right - dp(14f), rr.top + dp(10f) + sp(10f), 10.5f, 0x77FFFFFF.toInt(), regular, dp(56f), al * fade, alignRight = true)
+            text(c, "${p.app} · ${p.title}", tx, rr.top + dp(10f) + sp(11f), 13.5f, Color.WHITE, bold, tw - textW(tm, 10.5f, regular) - dp(8f), al * fade)
+            text(c, p.text, tx, rr.top + dp(10f) + sp(28f), 12.5f, 0xB3FFFFFF.toInt(), regular, tw, al * fade)
+        }
+        if (list.size > 5) centerText(c, "+${list.size - 5} till i Samsungs notispanel", r.centerX(), r.bottom - dp(12f), 11f, 0x77FFFFFF.toInt(), regular, r.width() - dp(40f), al)
+    }
+
+    private fun tapInbox(x: Float, y: Float, hitA: Boolean) {
+        if (btnClear.contains(x, y)) {
+            hap(HapticFeedbackConstants.CONFIRM)
+            Hub.inboxList().map { it.key }.forEach { Hub.cancelFn?.invoke(it) }
+            openInbox = false; setMode(collapsedMode()); return
+        }
+        val i = rowRects.indexOfFirst { it.contains(x, y) }
+        if (i >= 0) {
+            val p = Hub.inboxList().firstOrNull { it.key == rowKeys[i] }
+            sendPi(p?.intent)
+            openInbox = false; setMode(collapsedMode()); return
+        }
+        if (!hitA) { openInbox = false; setMode(collapsedMode()) }
+    }
+
     // ---------- touch ----------
 
     private var downX = 0f; private var downY = 0f
@@ -1869,7 +1977,9 @@ class DropOverlay(
                 ballGrab = mode == Mode.PEEK && Hub.peek?.call == true &&
                     RectF(btnBall).apply { inset(-dp(16f), -dp(16f)) }.contains(downX, downY)
                 val group = mode == Mode.PEEK && Hub.peeks.size > 1
-                canPull = Hub.cfg.stretch && !canDrag && !ballGrab && !group && mode != Mode.HIDDEN && inA
+                swipeRow = if (mode == Mode.OPEN && openInbox) rowRects.indexOfFirst { it.contains(downX, downY) } else -1
+                rowDx = 0f
+                canPull = Hub.cfg.stretch && !canDrag && !ballGrab && !group && swipeRow < 0 && mode != Mode.HIDDEN && inA
                 removeCallbacks(tuck)
                 if (canDrag) { grabDx = orbCx - downX; grabDy = (if (style == "edge") edgeY else orbCy) - downY }
                 if (mode == Mode.COMPACT || mode == Mode.SPLIT) postDelayed(longPress, 450)
@@ -1880,6 +1990,15 @@ class DropOverlay(
                 if (!moved && (abs(dy) > dp(10f) || abs(dx) > dp(10f))) {
                     moved = true; removeCallbacks(longPress)
                     if (canDrag) dragging = true
+                }
+                if (swipeRow >= 0 && abs(dx) > abs(dy)) {
+                    rowDx = dx; content.invalidate()
+                    if (!fired && abs(dx) > dp(110f)) {
+                        fired = true
+                        rowKeys.getOrNull(swipeRow)?.let { k -> hap(HapticFeedbackConstants.CONFIRM); Hub.cancelFn?.invoke(k) }
+                        rowDx = 0f; swipeRow = -1
+                    }
+                    return true
                 }
                 if (ballGrab) {
                     val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
@@ -1892,7 +2011,7 @@ class DropOverlay(
                     hap(HapticFeedbackConstants.CONTEXT_CLICK); Hub.changed(); return true
                 }
                 if (style == "bar" && (mode == Mode.COMPACT || mode == Mode.SPLIT) && dy > dp(24f)) {
-                    fired = true; openIsMedia = primaryIsMedia(); setMode(Mode.OPEN); return true
+                    fired = true; openInbox = inboxOnly(); openIsMedia = primaryIsMedia(); setMode(Mode.OPEN); return true
                 }
                 if (dragging) {
                     val nx = e.rawX + grabDx; val ny = e.rawY + grabDy
@@ -1910,6 +2029,11 @@ class DropOverlay(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
                 val dx = e.rawX - downX; val dy = e.rawY - downY
+                if (swipeRow >= 0 || rowDx != 0f) {
+                    val wasSwipe = moved
+                    swipeRow = -1; rowDx = 0f; content.invalidate()
+                    if (wasSwipe) { canPull = false; canDrag = false; return true }
+                }
                 if (ballGrab) {
                     ballGrab = false
                     val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
@@ -1957,7 +2081,7 @@ class DropOverlay(
             else -> if (topStyle && dy > 0 && abs(dy) > abs(dx)) {
                 service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             } else {
-                openIsMedia = primaryIsMedia(); setMode(Mode.OPEN)
+                openInbox = inboxOnly(); openIsMedia = primaryIsMedia(); setMode(Mode.OPEN)
             }
         }
     }
@@ -2054,12 +2178,16 @@ class DropOverlay(
             }
             Mode.COMPACT -> {
                 if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
+                if (inboxOnly() || badgeHit(x, y)) { openInbox = true; hap(HapticFeedbackConstants.CONTEXT_CLICK); setMode(Mode.OPEN); return }
+                openInbox = false
                 openIsMedia = primaryIsMedia()
                 hap(HapticFeedbackConstants.CONTEXT_CLICK)
                 setMode(Mode.OPEN)
             }
             Mode.SPLIT -> {
                 if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
+                if (badgeHit(x, y)) { openInbox = true; hap(HapticFeedbackConstants.CONTEXT_CLICK); setMode(Mode.OPEN); return }
+                openInbox = false
                 when {
                     style == "ink" -> { openIsMedia = x < cx; setMode(Mode.OPEN) }
                     style == "tide" -> { openIsMedia = x < screenW / 2f; setMode(Mode.OPEN) }
@@ -2071,6 +2199,7 @@ class DropOverlay(
                 }
             }
             Mode.OPEN -> {
+                if (openInbox) { tapInbox(x, y, hitA); return }
                 val m = Hub.currentMedia()
                 val onBtn = openIsMedia && m != null && listOf(btnPlay, btnPrev, btnNext).any {
                     RectF(it).apply { inset(-dp(8f), -dp(8f)) }.contains(x, y)

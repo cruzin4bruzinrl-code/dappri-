@@ -58,7 +58,9 @@ class ActivityListener : NotificationListenerService() {
         } catch (e: SecurityException) { }
         sessionsChanged(safeSessions())
         Hub.lives.clear()
-        try { activeNotifications?.forEach { consider(it) } } catch (e: Exception) { }
+        Hub.inbox.clear()
+        Hub.cancelFn = { k -> try { cancelNotification(k) } catch (e: Exception) { } }
+        try { activeNotifications?.forEach { consider(it); toInbox(it) } } catch (e: Exception) { }
         Hub.changed()
     }
 
@@ -122,6 +124,7 @@ class ActivityListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         consider(sbn)
+        try { toInbox(sbn) } catch (e: Exception) { Hub.err("inbox", e) }
         try { maybePeek(sbn) } catch (e: Exception) { Hub.err("peek", e) }
         Hub.changed()
     }
@@ -129,6 +132,7 @@ class ActivityListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         var changed = Hub.lives.remove(sbn.key) != null
         if (Hub.removePeek(sbn.key)) changed = true
+        if (Hub.inbox.remove(sbn.key) != null) changed = true
         if (changed) Hub.changed()
     }
 
@@ -220,6 +224,29 @@ class ActivityListener : NotificationListenerService() {
             sbn.key, pkg, label, title, text, n.`when`, chrono, countDown,
             pVal, pMax, n.contentIntent, n.smallIcon, accent, actsOf(n), seenAt,
         )
+    }
+
+    /** Lägg vanliga notiser i dapprins notislista. */
+    private fun toInbox(sbn: StatusBarNotification) {
+        val pkg = sbn.packageName
+        val n = sbn.notification
+        val ex = n.extras
+        val skip = pkg == packageName || pkg in IGNORE || sbn.isOngoing ||
+            n.flags and Notification.FLAG_GROUP_SUMMARY != 0 ||
+            (ex.getString(Notification.EXTRA_TEMPLATE) ?: "").contains("MediaStyle")
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        if (skip || title.isNullOrBlank()) { Hub.inbox.remove(sbn.key); return }
+        val large = try { n.getLargeIcon()?.loadDrawable(this) } catch (e: Exception) { null }
+        val dr = large ?: try { n.smallIcon?.loadDrawable(this) } catch (e: Exception) { null }
+        val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
+        Hub.inbox.remove(sbn.key)
+        Hub.inbox[sbn.key] = PeekInfo(
+            sbn.key, appLabel(pkg), title,
+            (ex.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().replace('\n', ' '),
+            dr, large == null, accent, n.contentIntent, false, null, null,
+            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime,
+        )
+        while (Hub.inbox.size > 60) Hub.inbox.remove(Hub.inbox.keys.first())
     }
 
     private fun actsOf(n: Notification): List<Act> =

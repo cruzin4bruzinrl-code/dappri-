@@ -229,6 +229,7 @@ class MainActivity : Activity() {
         toggle(sShow, "Timer, alarm och förlopp", "c_timer", true)
         toggle(sShow, "Samtal", "c_call", true)
         toggle(sShow, "Navigering", "c_nav", true)
+        toggle(sShow, "Notisräknare och notislista", "c_inbox", true)
         toggle(sShow, "På låsskärmen", "c_lock", true)
         toggle(sShow, "Tyst när Stör ej är på", "c_sleep", false)
         toggle(sShow, "Göm vid notispanel, helskärm och tangentbord", "c_autohide", true)

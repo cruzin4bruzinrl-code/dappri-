@@ -153,6 +153,10 @@ class ActivityListener : NotificationListenerService() {
         val firstTime = seen.add(sbn.key)
         if (seen.size > 400) seen.clear()
 
+        if (isCall && !Hub.cfg.callPeek) return
+        // Samsungs popupar påslagna: dappri visar inte samma notis en gång till
+        if (!isCall && android.provider.Settings.Global.getInt(contentResolver, "heads_up_notifications_enabled", 1) == 1) return
+
         if (isCall) {
             // besvarat samtal blir en pågående aktivitet i stället
             if (chrono) { Hub.removePeek(sbn.key); return }

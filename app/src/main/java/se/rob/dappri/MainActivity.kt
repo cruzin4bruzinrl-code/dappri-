@@ -228,6 +228,7 @@ class MainActivity : Activity() {
         toggle(sShow, "Musik och media", "c_music", true)
         toggle(sShow, "Timer, alarm och förlopp", "c_timer", true)
         toggle(sShow, "Samtal", "c_call", true)
+        toggle(sShow, "Visa inkommande samtal i dappri (av = bara Samsungs)", "c_callpeek", false)
         toggle(sShow, "dappri tar över samtalsskärmen", "c_calltake", true)
         sShow.addView(button("Tillåt att svara på samtal") {
             requestPermissions(arrayOf(android.Manifest.permission.ANSWER_PHONE_CALLS), 7)
@@ -312,7 +313,7 @@ class MainActivity : Activity() {
 
 
         val peekSw = Switch(this).apply {
-            text = "Notisdroppar – nya notiser och samtal tittar fram i droppen"
+            text = "Notisdroppar – nya notiser tittar fram i droppen (bara när Samsungs popupar är avstängda)"
             setTextColor(Color.WHITE)
             textSize = 15f
             isChecked = prefs.getBoolean("peek", true)

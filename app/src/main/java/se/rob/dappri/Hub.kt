@@ -145,7 +145,7 @@ class Cfg {
     var frost = 50
     var stretch = true; var haptic = true; var autoHide = true
     var showArt = true; var showTitle = true; var showTime = true
-    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true
+    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true; var callPeek = false
 
     fun load(p: android.content.SharedPreferences) {
         size = p.getInt("c_size", 100); width = p.getInt("c_width", 100); round = p.getInt("c_round", 100)
@@ -158,7 +158,7 @@ class Cfg {
         showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
         nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
-        frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true)
+        frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true); callPeek = p.getBoolean("c_callpeek", false)
     }
 
     /** Färg på förlopp och detaljer: vit i neutral ton, omslagets färg, eller egen färg. */

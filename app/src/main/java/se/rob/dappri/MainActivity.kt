@@ -247,13 +247,17 @@ class MainActivity : Activity() {
         }
         col.addView(peekSw, lp(top = 12))
         col.addView(button("Testa notis") {
-            Hub.peek = PeekInfo("test-notis", "Meddelanden", "Mamma", "Kommer ni på middag på söndag?",
-                getDrawable(R.mipmap.ic_launcher), false, 0xFF7DD3FC.toInt(), null, false, null, null)
+            val n = System.currentTimeMillis() % 3
+            val who = listOf("Mamma" to "Kommer ni på middag på söndag?", "Jonne" to "Golfen är klar, kan hämtas i morgon.", "Netlify" to "Deploy klar – dappri-preview")[n.toInt()]
+            Hub.pushPeek(PeekInfo("test-notis-$n", "Meddelanden", who.first, who.second,
+                if (n == 2L) null else getDrawable(R.mipmap.ic_launcher), n == 2L, 0xFF60A5FA.toInt(), null, false, null, null,
+                app = if (n == 2L) "Netlify" else "Meddelanden",
+                actions = if (n == 2L) emptyList() else listOf(Act("Svara", null, true), Act("Markera som läst", null, false))))
             Hub.changed()
         }, lp(top = 8))
         col.addView(button("Testa samtal") {
-            Hub.peek = PeekInfo("test-samtal", "Inkommande samtal", "Mamma", "Mobil",
-                getDrawable(R.mipmap.ic_launcher), false, 0xFF22C55E.toInt(), null, true, null, null)
+            Hub.pushPeek(PeekInfo("test-samtal", "Inkommande samtal", "Mamma", "Mobil · ringer",
+                getDrawable(R.mipmap.ic_launcher), false, 0xFF22C55E.toInt(), null, true, null, null))
             Hub.changed()
         }, lp(top = 8))
 

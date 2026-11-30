@@ -387,7 +387,7 @@ class DropOverlay(
         if (peek !== shownPeek) {
             shownPeek = peek
             removeCallbacks(peekTimeout)
-            if (peek != null && !peek.call) postDelayed(peekTimeout, 5200)
+            if (peek != null && !peek.call) postDelayed(peekTimeout, if (Hub.peeks.size > 1) 9000L else 6000L)
         }
         Hub.status = "läge=$mode stil=$style låst=$locked fönster=${params.width}x${params.height}@${params.x},${params.y} verkligt=${width}x${height}"
         if (Hub.cfg.side != lastSide) { lastSide = Hub.cfg.side; orbRight = lastSide != "left" }
@@ -408,7 +408,7 @@ class DropOverlay(
     private val peekTimeout = Runnable { dismissPeek() }
 
     private fun dismissPeek() {
-        if (Hub.peek != null) { Hub.peek = null; Hub.changed() }
+        if (Hub.peek != null) { Hub.clearPeeks(); Hub.changed() }
     }
 
     // ---------- geometri per stil ----------
@@ -429,7 +429,16 @@ class DropOverlay(
     private val edgeY get() = if (dragging && style == "edge") dragY else edgeYFrac * screenH
 
     private fun openH(): Float = when {
-        mode == Mode.PEEK -> if (Hub.peek?.call == true) dp(160f) else dp(96f)
+        mode == Mode.PEEK -> {
+            val p = Hub.peek
+            when {
+                p == null -> dp(96f)
+                p.call -> dp(116f)
+                Hub.peeks.size > 1 -> dp(164f)
+                p.avatar -> dp(104f)
+                else -> dp(100f)
+            }
+        }
         openIsMedia -> dp(214f)
         else -> dp(158f)
     }
@@ -447,12 +456,32 @@ class DropOverlay(
             else -> layoutInk()
         }
         if (leftSide() && (style == "edge" || style == "corner")) mirror()
-        if (!(style == "orb" && bloom())) {
+        if (dropCard()) placeDrops()
+        else if (!(style == "orb" && bloom())) {
             val ex = a.x.target + a.w.target / 2; val ey = a.y.target + a.h.target / 2
             for (e in extras) { e.set(ex, ey, 0f, 0f, 0f); e.feel(320f, 0.7f) }
         }
         applyPull()
         updateWindow(includeCurrent = true)
+    }
+
+    private fun dropCard() = mode == Mode.PEEK && Hub.peek?.avatar == true && Hub.peeks.size <= 1
+    private fun dropActs() = Hub.peek?.actions?.take(2) ?: emptyList()
+
+    /** Droppkortet: avsändarbubbla till vänster, åtgärdsdroppar under kortet. */
+    private fun placeDrops() {
+        val ax = a.x.target; val ay = a.y.target; val aw = a.w.target; val ah = a.h.target
+        val av = dp(58f)
+        e1.set(ax - dp(4f), ay + ah / 2 - av / 2, av, av, av / 2); e1.feel(260f, 0.5f)
+        val acts = dropActs()
+        val ds = dp(46f)
+        for (i in 0 until 2) {
+            val e = extras[i + 1]
+            if (i < acts.size) {
+                val x = ax + aw - dp(18f) - ds - (acts.size - 1 - i) * (ds + dp(16f))
+                e.set(x, ay + ah + dp(4f), ds, ds, ds / 2); e.feel(220f - i * 30f, 0.42f)
+            } else e.set(ax + aw / 2, ay + ah / 2, 0f, 0f, 0f)
+        }
     }
 
     /** Gummitöjning: dra ut formen mot fingret, med mjuk gräns. */
@@ -855,6 +884,7 @@ class DropOverlay(
             val stretching = dragging || pullX != 0f || pullY != 0f
             fade.target = if (mode != Mode.HIDDEN && (dist < dp(6f) || stretching)) 1f else 0f
             if (fade.step(dt, 0.004f)) moving = true
+            if (callSpring.step(dt, d * 0.3f)) moving = true
             if (inkCur != inkTarget) { inkCur = lerpColor(inkCur, inkTarget, 0.12f); moving = true }
             if (slosh > 0.1f) { slosh *= 0.94f; moving = true } else slosh = 0f
             goo.invalidate(); gooRim.invalidate(); gooShadow.invalidate(); content.invalidate()
@@ -886,8 +916,10 @@ class DropOverlay(
         val bars = m?.playing == true && collapsed
         val animated = collapsed && (style == "halo" || style == "orb" || style == "tide" || (locked && style == "ink"))
         val clock = (m?.playing == true) || Hub.currentLives().any { it.chrono } || style == "clock"
+        val cardAnim = (mode == Mode.OPEN && (m?.playing == true || Hub.currentLives().any { it.level() != null })) ||
+            (mode == Mode.PEEK && Hub.peek?.call == true)
         when {
-            bars || animated -> postDelayed(tick, 33)
+            bars || animated || cardAnim -> postDelayed(tick, 33)
             clock -> postDelayed(tick, 500)
         }
     }
@@ -922,6 +954,7 @@ class DropOverlay(
         syncOffset()
         c.translate(-winX.toFloat(), -winY.toFloat())
         a.rect(rA); b.rect(rB)
+        actRects.clear(); if (mode != Mode.PEEK) { dropRects.clear(); pearlRects.clear() }
         val media = Hub.currentMedia()
         val live = Hub.currentLives().lastOrNull()
         val compact = mode == Mode.COMPACT
@@ -939,12 +972,23 @@ class DropOverlay(
                         "orb" -> bloomMedia(c, rA, rB, media, al)
                         "edge" -> sheetMedia(c, rA, media, al)
                         "tide" -> tideMedia(c, rA, media, al)
-                        else -> cardMedia(c, rA, media, al)
+                        else -> cardDisc(c, rA, media, al)
                     }
-                } else if (live != null) cardLive(c, rA, live, al)
+                } else if (live != null) {
+                    if (live.level() != null) cardHourglass(c, rA, live, al) else cardLive(c, rA, live, al)
+                }
                 return
             }
-            Mode.PEEK -> { Hub.peek?.let { cardPeek(c, rA, it, al) }; return }
+            Mode.PEEK -> {
+                val p = Hub.peek ?: return
+                when {
+                    p.call -> cardCall(c, rA, p, al)
+                    Hub.peeks.size > 1 -> cardGroup(c, rA, al)
+                    p.avatar -> cardDrop(c, rA, p, al)
+                    else -> cardMeniscus(c, rA, p, al)
+                }
+                return
+            }
             else -> {}
         }
         val m1 = media
@@ -1579,6 +1623,221 @@ class DropOverlay(
         }
     }
 
+    // ---------- dappris kort ----------
+
+    private val callSpring = Spring(0f, 300f, 0.5f)
+    private var ballGrab = false
+    private val btnBall = RectF()
+    private val pearlRects = mutableListOf<RectF>()
+    private val actRects = mutableListOf<RectF>()
+    private val dropRects = mutableListOf<RectF>()
+
+    private fun rel(t: Long): String {
+        val d = (System.currentTimeMillis() - t) / 60000
+        return when { d < 1 -> "nu"; d < 60 -> "$d min"; else -> android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(t)) }
+    }
+
+    /** Text på flera rader med ellips. Returnerar höjden. */
+    private fun para(c: Canvas, s: String, x: Float, y: Float, w: Float, size: Float, color: Int, lines: Int, al: Float): Float {
+        if (s.isEmpty() || w < dp(20f)) return 0f
+        tp.textSize = sp(size); tp.typeface = regular; tp.color = fadeC(color, al); tp.textAlign = Paint.Align.LEFT
+        val lay = android.text.StaticLayout.Builder.obtain(s, 0, s.length, tp, w.toInt())
+            .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0f, 1.08f).build()
+        c.save(); c.translate(x, y); lay.draw(c); c.restore()
+        return lay.height.toFloat()
+    }
+
+    private fun avatarIn(c: Canvas, p: PeekInfo, cxx: Float, cyy: Float, rad: Float, al: Float) {
+        val dr = p.drawable
+        if (dr == null) {
+            fill.color = fadeC(p.accent, al); c.drawCircle(cxx, cyy, rad, fill)
+            val ch = p.title.take(1).uppercase()
+            text(c, ch, cxx - textW(ch, 16f, bold) / 2, cyy + sp(6f), 16f, 0xFF111111.toInt(), bold, rad * 2, al)
+            return
+        }
+        c.save()
+        path.reset(); path.addCircle(cxx, cyy, rad, Path.Direction.CW); c.clipPath(path)
+        fill.color = fadeC(p.accent, al * 0.25f); c.drawCircle(cxx, cyy, rad, fill)
+        val inset = if (p.tint) rad * 0.45f else 0f
+        dr.setBounds((cxx - rad + inset).toInt(), (cyy - rad + inset).toInt(), (cxx + rad - inset).toInt(), (cyy + rad - inset).toInt())
+        if (p.tint) dr.setTint(p.accent) else dr.setTintList(null)
+        dr.alpha = (255 * al).toInt()
+        dr.draw(c)
+        c.restore()
+    }
+
+    /** Meniskkortet: appnamnet löper lodrätt i appens färg, texten får hela bredden. */
+    private fun cardMeniscus(c: Canvas, r: RectF, p: PeekInfo, al: Float) {
+        val sw = dp(28f)
+        c.save()
+        c.translate(r.left + sw / 2 + dp(2f), r.centerY())
+        c.rotate(-90f)
+        val lab = p.app.uppercase()
+        tp.letterSpacing = 0.14f
+        text(c, lab, -min(textW(lab, 9.5f, bold), r.height() - dp(24f)) / 2, sp(3.5f), 9.5f, p.accent, bold, r.height() - dp(24f), al)
+        tp.letterSpacing = 0f
+        c.restore()
+        fill.color = fadeC(0x14FFFFFF, al)
+        c.drawRect(r.left + sw + dp(2f), r.top + dp(16f), r.left + sw + dp(3f), r.bottom - dp(16f), fill)
+        val tx = r.left + sw + dp(14f)
+        val tw = r.right - dp(18f) - tx
+        val tm = rel(p.time)
+        text(c, tm, r.right - dp(18f), r.top + dp(16f) + sp(13f), 11f, 0x88FFFFFF.toInt(), regular, dp(60f), al, alignRight = true)
+        text(c, p.title, tx, r.top + dp(16f) + sp(14f), 16f, Color.WHITE, bold, tw - textW(tm, 11f, regular) - dp(10f), al)
+        para(c, p.text, tx, r.top + dp(16f) + sp(22f), tw, 13.5f, 0xD0FFFFFF.toInt(), 2, al)
+    }
+
+    /** Droppkortet: avsändarbubblan har flutit ihop med kortet, åtgärderna hänger under. */
+    private fun cardDrop(c: Canvas, r: RectF, p: PeekInfo, al: Float) {
+        val av = e1.rect(RectF())
+        if (av.width() > dp(10f)) avatarIn(c, p, av.centerX(), av.centerY(), av.width() / 2 - dp(4f), al)
+        val tx = max(av.right + dp(10f), r.left + dp(18f))
+        val tw = r.right - dp(18f) - tx
+        val top = r.top + dp(14f)
+        text(c, "${p.app} · ${rel(p.time)}", tx, top + sp(11f), 11f, 0x88FFFFFF.toInt(), regular, tw, al)
+        text(c, p.title, tx, top + sp(30f), 16f, Color.WHITE, bold, tw, al)
+        para(c, p.text, tx, top + sp(36f), tw, 13.5f, 0xD0FFFFFF.toInt(), 2, al)
+        dropRects.clear()
+        dropActs().forEachIndexed { i, act ->
+            val rr = extras[i + 1].rect(RectF())
+            if (rr.width() < dp(16f)) return@forEachIndexed
+            dropRects += RectF(rr)
+            val g = if (act.input) "↩" else "✓"
+            text(c, g, rr.centerX() - textW(g, 16f, bold) / 2, rr.centerY() + sp(5.5f), 16f, Color.WHITE, bold, rr.width(), al)
+            val lab = act.title
+            tp.textSize = sp(10f)
+            val lw = min(textW(lab, 10f, bold), dp(84f))
+            text(c, lab, rr.centerX() - lw / 2, rr.bottom + sp(13f), 10f, 0xCCFFFFFF.toInt(), bold, dp(84f), al)
+        }
+    }
+
+    /** Kasta bollen: kasta bilden åt höger för att svara, vänster för att avvisa. */
+    private fun cardCall(c: Canvas, r: RectF, p: PeekInfo, al: Float) {
+        val maxDx = r.width() / 2 - dp(44f)
+        val t = SystemClock.uptimeMillis() / 1000f
+        val v = callSpring.value + if (!ballGrab && abs(callSpring.value) < 1f) sin(t * 2.2f) * dp(7f) else 0f
+        val k = (v / maxDx).coerceIn(-1f, 1f)
+        c.save()
+        path.reset(); path.addRoundRect(r, r.height() / 2, r.height() / 2, Path.Direction.CW); c.clipPath(path)
+        val red = Color.argb((255 * al * (0.22f + 0.5f * max(0f, -k))).toInt(), 239, 68, 68)
+        val green = Color.argb((255 * al * (0.22f + 0.5f * max(0f, k))).toInt(), 34, 197, 94)
+        fill.shader = android.graphics.LinearGradient(r.left, 0f, r.right, 0f,
+            intArrayOf(red, Color.TRANSPARENT, Color.TRANSPARENT, green), floatArrayOf(0f, 0.38f, 0.62f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(r, fill); fill.shader = null
+        c.restore()
+        centerText(c, p.title, r.centerX(), r.top + dp(16f) + sp(14f), 16f, Color.WHITE, bold, r.width() - dp(60f), al)
+        centerText(c, p.text.ifEmpty { "Ringer" }, r.centerX(), r.top + dp(16f) + sp(31f), 11.5f, 0x99FFFFFF.toInt(), regular, r.width() - dp(80f), al)
+        text(c, "‹ AVVISA", r.left + dp(24f), r.bottom - dp(24f), 11f, 0xFFFCA5A5.toInt(), bold, dp(90f), al)
+        text(c, "SVARA ›", r.right - dp(24f), r.bottom - dp(24f), 11f, 0xFF86EFAC.toInt(), bold, dp(90f), al, alignRight = true)
+        val bx = r.centerX() + v.coerceIn(-maxDx, maxDx); val by = r.bottom - dp(30f)
+        val br = dp(21f)
+        fill.color = fadeC(0x4DFFFFFF, al); c.drawCircle(bx, by, br + dp(3f), fill)
+        avatarIn(c, p, bx, by, br, al)
+        btnBall.set(bx - br, by - br, bx + br, by + br)
+        btnDecline.set(r.left, r.bottom - dp(44f), r.left + dp(110f), r.bottom)
+        btnAnswer.set(r.right - dp(110f), r.bottom - dp(44f), r.right, r.bottom)
+    }
+
+    /** Pärlbandet: varje avsändare är en pärla på samma tråd. */
+    private fun cardGroup(c: Canvas, r: RectF, al: Float) {
+        val list = Hub.peeks
+        val n = list.size
+        val y = r.top + dp(34f)
+        val x0 = r.left + dp(40f); val x1 = r.right - dp(40f)
+        fill.color = fadeC(0x33FFFFFF, al)
+        c.drawRect(x0, y - dp(1.2f), x1, y + dp(1.2f), fill)
+        pearlRects.clear()
+        val step = if (n > 1) (x1 - x0) / (n - 1) else 0f
+        list.forEachIndexed { i, p ->
+            val sel = i == Hub.peekSel
+            val rad = if (sel) dp(22f) else dp(14f)
+            val px = x0 + step * i
+            fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawCircle(px, y, rad + dp(3f), fill)
+            avatarIn(c, p, px, y, rad, al)
+            if (sel) {
+                fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(2f); fill.color = fadeC(Color.WHITE, al)
+                c.drawCircle(px, y, rad + dp(3f), fill); fill.style = Paint.Style.FILL
+            }
+            pearlRects += RectF(px - dp(22f), y - dp(24f), px + dp(22f), y + dp(24f))
+        }
+        val p = list.getOrNull(Hub.peekSel) ?: return
+        val tx = r.left + dp(20f); val tw = r.width() - dp(40f)
+        val top = y + dp(32f)
+        text(c, "${p.app} · ${rel(p.time)}", tx, top + sp(10f), 11f, 0x88FFFFFF.toInt(), regular, tw, al)
+        text(c, "${Hub.peekSel + 1}/$n", r.right - dp(20f), top + sp(10f), 11f, 0x88FFFFFF.toInt(), bold, dp(50f), al, alignRight = true)
+        text(c, p.title, tx, top + sp(28f), 15f, Color.WHITE, bold, tw, al)
+        para(c, p.text, tx, top + sp(34f), tw, 13.5f, 0xD0FFFFFF.toInt(), 2, al)
+    }
+
+    /** Timglaset: hela kortet töms (eller fylls) i takt med tiden. */
+    private fun cardHourglass(c: Canvas, r: RectF, l: LiveInfo, al: Float) {
+        val f = l.level() ?: 0f
+        val t = SystemClock.uptimeMillis() / 1000f
+        c.save()
+        path.reset(); path.addRoundRect(r, dp(30f), dp(30f), Path.Direction.CW); c.clipPath(path)
+        val surf = r.bottom - r.height() * f
+        path.reset(); path.moveTo(r.left, r.bottom)
+        var x = r.left
+        while (x <= r.right + 1f) {
+            path.lineTo(x, surf + sin((x - r.left) / r.width() * 12.56f + t * 3f) * dp(4f))
+            x += dp(4f)
+        }
+        path.lineTo(r.right, r.bottom); path.close()
+        fill.color = fadeC(0x1FFFFFFF, al); c.drawPath(path, fill)
+        c.restore()
+        val tx = r.left + dp(22f)
+        text(c, "${l.title} · ${l.label}", tx, r.top + dp(18f) + sp(11f), 12f, 0x99FFFFFF.toInt(), regular, r.width() - dp(140f), al)
+        val big = l.timeText() ?: "${(f * 100).toInt()} %"
+        text(c, big, tx, r.top + dp(22f) + sp(52f), 46f, Color.WHITE, bold, r.width() - dp(140f), al)
+        if (l.text.isNotEmpty()) para(c, l.text, tx, r.top + dp(22f) + sp(62f), r.width() - dp(150f), 12.5f, 0xB3FFFFFF.toInt(), 2, al)
+        actRects.clear()
+        val acts = l.actions.take(2)
+        acts.forEachIndexed { i, act ->
+            val bw = dp(104f); val bh = dp(40f)
+            val by = r.bottom - dp(16f) - (acts.size - i) * (bh + dp(8f)) + dp(8f)
+            val rr = RectF(r.right - dp(16f) - bw, by, r.right - dp(16f), by + bh)
+            val solid = i == acts.size - 1
+            fill.color = fadeC(if (solid) Color.WHITE else 0x26FFFFFF, al); c.drawRoundRect(rr, bh / 2, bh / 2, fill)
+            centerText(c, act.title, rr.centerX(), rr.centerY() + sp(4.5f), 13f, if (solid) 0xFF111111.toInt() else Color.WHITE, bold, bw - dp(16f), al)
+            actRects += rr
+        }
+    }
+
+    /** Skivan: omslaget snurrar ut ur kanten, förloppet är en våg längs nederkanten. */
+    private fun cardDisc(c: Canvas, r: RectF, m: MediaInfo, al: Float) {
+        val t = SystemClock.uptimeMillis() / 1000f
+        val D = min(dp(158f), r.height() - dp(30f))
+        val dcx = r.left + dp(20f); val dcy = r.top + r.height() * 0.44f
+        c.save()
+        path.reset(); path.addRoundRect(r, dp(30f), dp(30f), Path.Direction.CW); c.clipPath(path)
+        c.save()
+        c.rotate(if (m.playing) (t * 24f) % 360f else (m.position() / 100f) % 360f, dcx, dcy)
+        art(c, m.art, RectF(dcx - D / 2, dcy - D / 2, dcx + D / 2, dcy + D / 2), D / 2, m.accent, al)
+        c.restore()
+        fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawCircle(dcx, dcy, dp(9f), fill)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(1f); fill.color = fadeC(0x33FFFFFF, al)
+        c.drawCircle(dcx, dcy, D / 2 * 0.62f, fill); fill.style = Paint.Style.FILL
+        // våg längs nederkanten
+        val wy = r.bottom - dp(16f)
+        val f = if (m.durationMs > 0) (m.position().toFloat() / m.durationMs).coerceIn(0f, 1f) else 0f
+        val xEnd = r.left + dp(20f) + (r.width() - dp(40f)) * f
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(1.6f); fill.strokeCap = Paint.Cap.ROUND
+        fill.color = fadeC(0x33FFFFFF, al); c.drawLine(xEnd, wy, r.right - dp(20f), wy, fill)
+        path.reset(); path.moveTo(r.left + dp(20f), wy)
+        var x = r.left + dp(20f)
+        val amp = if (m.playing) dp(3.2f) else dp(1f)
+        while (x <= xEnd) { path.lineTo(x, wy + sin((x - r.left) / dp(9f) + t * 6f) * amp); x += dp(3f) }
+        fill.strokeWidth = dp(2.6f); fill.color = fadeC(m.accent, al); c.drawPath(path, fill)
+        fill.style = Paint.Style.FILL
+        c.restore()
+        val tx = dcx + D / 2 + dp(18f)
+        val tw = r.right - dp(20f) - tx
+        text(c, m.title, tx, r.top + dp(28f) + sp(14f), 17f, Color.WHITE, bold, tw, al)
+        text(c, m.artist, tx, r.top + dp(28f) + sp(34f), 13f, 0x99FFFFFF.toInt(), regular, tw, al)
+        text(c, Fmt.dur(m.position()) + " / " + Fmt.dur(m.durationMs), tx, r.top + dp(28f) + sp(54f), 11f, 0x77FFFFFF.toInt(), regular, tw, al)
+        controlsRow(c, tx + tw / 2, r.top + r.height() * 0.66f, min(dp(56f), tw / 2 - dp(8f)), m, al, dp(20f), dp(27f))
+    }
+
     // ---------- touch ----------
 
     private var downX = 0f; private var downY = 0f
@@ -1607,7 +1866,10 @@ class DropOverlay(
                 val collapsed = mode == Mode.COMPACT || mode == Mode.SPLIT
                 val inB = b.rect(rB).also { it.inset(-dp(10f), -dp(10f)) }.contains(downX, downY)
                 canDrag = collapsed && ((style == "orb" && inA) || (style == "edge" && (inA || inB)))
-                canPull = Hub.cfg.stretch && !canDrag && mode != Mode.HIDDEN && inA
+                ballGrab = mode == Mode.PEEK && Hub.peek?.call == true &&
+                    RectF(btnBall).apply { inset(-dp(16f), -dp(16f)) }.contains(downX, downY)
+                val group = mode == Mode.PEEK && Hub.peeks.size > 1
+                canPull = Hub.cfg.stretch && !canDrag && !ballGrab && !group && mode != Mode.HIDDEN && inA
                 removeCallbacks(tuck)
                 if (canDrag) { grabDx = orbCx - downX; grabDy = (if (style == "edge") edgeY else orbCy) - downY }
                 if (mode == Mode.COMPACT || mode == Mode.SPLIT) postDelayed(longPress, 450)
@@ -1619,7 +1881,16 @@ class DropOverlay(
                     moved = true; removeCallbacks(longPress)
                     if (canDrag) dragging = true
                 }
+                if (ballGrab) {
+                    val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
+                    callSpring.snap(dx.coerceIn(-maxDx - dp(20f), maxDx + dp(20f))); content.invalidate(); return true
+                }
                 if (!moved || fired) return true
+                if (mode == Mode.PEEK && Hub.peeks.size > 1 && abs(dx) > dp(36f) && abs(dx) > abs(dy)) {
+                    fired = true
+                    Hub.selectPeek(Hub.peekSel + if (dx < 0) 1 else -1)
+                    hap(HapticFeedbackConstants.CONTEXT_CLICK); Hub.changed(); return true
+                }
                 if (style == "bar" && (mode == Mode.COMPACT || mode == Mode.SPLIT) && dy > dp(24f)) {
                     fired = true; openIsMedia = primaryIsMedia(); setMode(Mode.OPEN); return true
                 }
@@ -1639,6 +1910,24 @@ class DropOverlay(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
                 val dx = e.rawX - downX; val dy = e.rawY - downY
+                if (ballGrab) {
+                    ballGrab = false
+                    val maxDx = a.rect(RectF()).width() / 2 - dp(44f)
+                    val v = callSpring.value
+                    when {
+                        v > maxDx * 0.65f -> answerCall(true)
+                        v < -maxDx * 0.65f -> answerCall(false)
+                        else -> { callSpring.target = 0f; kick() }
+                    }
+                    canPull = false; canDrag = false
+                    return true
+                }
+                if (canPull && moved && mode == Mode.PEEK && dropCard() && dy > dp(50f) && dropRects.isNotEmpty()) {
+                    val i = dropRects.indices.minByOrNull { abs(dropRects[it].centerX() - e.rawX) } ?: 0
+                    pullX = 0f; pullY = 0f; canPull = false
+                    fireAct(i)
+                    return true
+                }
                 if (dragging) {
                     finishDrag()
                 } else if (canPull && moved) {
@@ -1671,6 +1960,22 @@ class DropOverlay(
                 openIsMedia = primaryIsMedia(); setMode(Mode.OPEN)
             }
         }
+    }
+
+    private fun answerCall(yes: Boolean) {
+        val p = Hub.peek ?: return
+        hap(HapticFeedbackConstants.CONFIRM)
+        sendPi(if (yes) p.answer else p.decline)
+        callSpring.snap(0f)
+        Hub.clearPeeks(); Hub.changed()
+    }
+
+    private fun fireAct(i: Int) {
+        val p = Hub.peek ?: return
+        val act = dropActs().getOrNull(i) ?: return
+        hap(HapticFeedbackConstants.CONFIRM)
+        if (act.input || act.pi == null) sendPi(p.intent) else sendPi(act.pi)
+        dismissPeek()
     }
 
     private fun finishDrag() {
@@ -1728,10 +2033,22 @@ class DropOverlay(
         when (mode) {
             Mode.PEEK -> {
                 val p = Hub.peek ?: return
+                if (p.call) {
+                    when {
+                        btnAnswer.contains(x, y) -> answerCall(true)
+                        btnDecline.contains(x, y) -> answerCall(false)
+                    }
+                    return
+                }
+                if (Hub.peeks.size > 1) {
+                    val i = pearlRects.indexOfFirst { it.contains(x, y) }
+                    if (i >= 0) { Hub.selectPeek(i); hap(HapticFeedbackConstants.CONTEXT_CLICK); Hub.changed(); return }
+                }
+                val di = dropRects.indexOfFirst { RectF(it).apply { inset(-dp(6f), -dp(6f)) }.contains(x, y) }
+                val hitAv = e1.rect(RectF()).contains(x, y)
                 when {
-                    p.call && btnAnswer.contains(x, y) -> { sendPi(p.answer); Hub.peek = null; Hub.changed() }
-                    p.call && btnDecline.contains(x, y) -> { sendPi(p.decline); Hub.peek = null; Hub.changed() }
-                    hitA -> { sendPi(p.intent); dismissPeek() }
+                    dropCard() && di >= 0 -> fireAct(di)
+                    hitA || hitAv -> { sendPi(p.intent); dismissPeek() }
                     else -> dismissPeek()
                 }
             }
@@ -1773,7 +2090,10 @@ class DropOverlay(
                         else -> { launchPrimary(); setMode(collapsedMode()) }
                     }
                 } else {
-                    launchPrimary(); setMode(collapsedMode())
+                    val ai = actRects.indexOfFirst { RectF(it).apply { inset(-dp(6f), -dp(6f)) }.contains(x, y) }
+                    val l = Hub.currentLives().lastOrNull()
+                    if (ai >= 0 && l != null) { hap(HapticFeedbackConstants.CONTEXT_CLICK); sendPi(l.actions.getOrNull(ai)?.pi) }
+                    else { launchPrimary(); setMode(collapsedMode()) }
                 }
             }
             Mode.HIDDEN -> {}

@@ -45,7 +45,19 @@ class LiveInfo(
     val intent: PendingIntent?,
     val icon: Icon?,
     val accent: Int,
+    val actions: List<Act> = emptyList(),
+    val firstSeen: Long = System.currentTimeMillis(),
 ) {
+    /** Andel kvar (1 → 0) för nedräkning, eller förlopp (0 → 1). */
+    fun level(): Float? {
+        if (progressMax > 0) return (progress.toFloat() / progressMax).coerceIn(0f, 1f)
+        if (chrono && countDown) {
+            val total = (whenMs - firstSeen).coerceAtLeast(1000L)
+            return ((whenMs - System.currentTimeMillis()).toFloat() / total).coerceIn(0f, 1f)
+        }
+        return null
+    }
+
     fun timeText(): String? {
         if (!chrono) return null
         val now = System.currentTimeMillis()
@@ -70,7 +82,16 @@ class PeekInfo(
     val call: Boolean,
     val answer: PendingIntent?,
     val decline: PendingIntent?,
-)
+    val app: String = label,
+    val actions: List<Act> = emptyList(),
+    val time: Long = System.currentTimeMillis(),
+) {
+    /** Har avsändarbild → Droppkortet, annars Meniskkortet. */
+    val avatar get() = !tint && drawable != null && !call
+}
+
+/** En notisåtgärd: titel, vad som händer, och om den kräver textinmatning. */
+class Act(val title: String, val pi: PendingIntent?, val input: Boolean)
 
 object Fmt {
     fun dur(ms: Long): String {
@@ -178,6 +199,39 @@ object Hub {
     var style = "ink"
     var theme = "liquid"
     var peek: PeekInfo? = null
+        private set
+    /** Pärlbandet: notiser som kommit medan en annan visades. */
+    val peeks = mutableListOf<PeekInfo>()
+    var peekSel = 0
+        private set
+
+    fun pushPeek(p: PeekInfo) {
+        if (p.call) { peeks.clear(); peeks += p; peekSel = 0 }
+        else if (peek?.call == true) return
+        else {
+            val i = peeks.indexOfFirst { it.key == p.key }
+            if (i >= 0) peeks[i] = p else { peeks.add(0, p); if (peeks.size > 6) peeks.removeAt(peeks.size - 1) }
+            peekSel = 0
+        }
+        peek = peeks.getOrNull(peekSel)
+    }
+
+    fun removePeek(key: String): Boolean {
+        val i = peeks.indexOfFirst { it.key == key }
+        if (i < 0) return false
+        peeks.removeAt(i)
+        peekSel = peekSel.coerceAtMost((peeks.size - 1).coerceAtLeast(0))
+        peek = peeks.getOrNull(peekSel)
+        return true
+    }
+
+    fun selectPeek(i: Int) {
+        if (peeks.isEmpty()) return
+        peekSel = i.coerceIn(0, peeks.size - 1)
+        peek = peeks[peekSel]
+    }
+
+    fun clearPeeks() { peeks.clear(); peekSel = 0; peek = null }
     var peekOn = true
     private var demoPlaying = true
     private var demoPos = 92_000L
@@ -207,7 +261,7 @@ object Hub {
     fun currentLives(): List<LiveInfo> {
         val list = rawLives().filter { cfg.allows(it) }
         val o = cfg.accent() ?: return list
-        return list.map { LiveInfo(it.key, it.pkg, it.label, it.title, it.text, it.whenMs, it.chrono, it.countDown, it.progress, it.progressMax, it.intent, it.icon, o) }
+        return list.map { LiveInfo(it.key, it.pkg, it.label, it.title, it.text, it.whenMs, it.chrono, it.countDown, it.progress, it.progressMax, it.intent, it.icon, o, it.actions, it.firstSeen) }
     }
 
     private fun rawLives(): List<LiveInfo> {

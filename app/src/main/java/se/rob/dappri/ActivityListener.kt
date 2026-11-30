@@ -128,7 +128,7 @@ class ActivityListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         var changed = Hub.lives.remove(sbn.key) != null
-        if (Hub.peek?.key == sbn.key) { Hub.peek = null; changed = true }
+        if (Hub.removePeek(sbn.key)) changed = true
         if (changed) Hub.changed()
     }
 
@@ -149,7 +149,7 @@ class ActivityListener : NotificationListenerService() {
 
         if (isCall) {
             // besvarat samtal blir en pågående aktivitet i stället
-            if (chrono) { if (Hub.peek?.key == sbn.key) Hub.peek = null; return }
+            if (chrono) { Hub.removePeek(sbn.key); return }
         } else {
             if (sbn.isOngoing) return
             if (!firstTime && n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) return
@@ -171,13 +171,14 @@ class ActivityListener : NotificationListenerService() {
         val large = n.getLargeIcon()?.loadDrawable(this)
         val dr = large ?: n.smallIcon?.loadDrawable(this)
         val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
-        Hub.peek = PeekInfo(
+        Hub.pushPeek(PeekInfo(
             sbn.key,
             if (isCall) "Inkommande samtal" else appLabel(pkg),
             ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg),
             (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.replace('\n', ' ') ?: "",
             dr, large == null, accent, n.contentIntent, isCall, answer, decline,
-        )
+            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime,
+        ))
     }
 
     private fun consider(sbn: StatusBarNotification) {
@@ -213,12 +214,16 @@ class ActivityListener : NotificationListenerService() {
         val accent = if (n.color != 0 && n.color != Notification.COLOR_DEFAULT) Tint.fromColor(n.color).first
         else 0xFFC4B5FD.toInt()
 
+        val seenAt = Hub.lives[sbn.key]?.firstSeen ?: System.currentTimeMillis()
         Hub.lives.remove(sbn.key) // flytta sist = senast
         Hub.lives[sbn.key] = LiveInfo(
             sbn.key, pkg, label, title, text, n.`when`, chrono, countDown,
-            pVal, pMax, n.contentIntent, n.smallIcon, accent,
+            pVal, pMax, n.contentIntent, n.smallIcon, accent, actsOf(n), seenAt,
         )
     }
+
+    private fun actsOf(n: Notification): List<Act> =
+        n.actions?.take(3)?.map { Act(it.title?.toString() ?: "", it.actionIntent, !it.remoteInputs.isNullOrEmpty()) } ?: emptyList()
 
     private fun appLabel(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()

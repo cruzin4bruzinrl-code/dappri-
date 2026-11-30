@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         val sColor = section("Färg och läge")
         choice(sColor, "Färgton", "c_tone", "neutral", listOf("neutral" to "Neutral", "cover" to "Omslag", "custom" to "Egen"))
         choice(sColor, "Egen färg", "c_color", "blue", listOf("blue" to "Blå", "green" to "Grön", "purple" to "Lila", "orange" to "Orange", "pink" to "Rosa"))
-        choice(sColor, "Ljust/mörkt", "c_mode", "system", listOf("system" to "System", "dark" to "Mörkt", "light" to "Ljust"))
+        choice(sColor, "Ljust/mörkt", "c_mode", "dark", listOf("system" to "System", "dark" to "Mörkt", "light" to "Ljust"))
 
         val sForm = section("Form")
         slider(sForm, "Storlek", "c_size", 70, 140, 100, " %")

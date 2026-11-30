@@ -538,7 +538,8 @@ class DropOverlay(
             }
             Mode.COMPACT, Mode.SPLIT -> {
                 // en ö runt kamerahålet, inne i statusraden
-                val l = islandL(); val r = islandR(mode == Mode.SPLIT)
+                val only = inboxOnly()
+                val l = if (only) dp(52f) * sc else islandL(); val r = if (only) dp(62f) * sc else islandR(mode == Mode.SPLIT)
                 a.set(cx - l + ox, cy - bh / 2 + oy, l + r, bh, bh / 2)
                 b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
                 neck.set(cx - hr / 2, cy - hr / 2, hr, hr, hr / 2)
@@ -628,7 +629,10 @@ class DropOverlay(
                 b.set(W / 2, 0f, 0f, 0f, 0f); neck.set(W / 2, 0f, 0f, 0f, 0f)
                 a.feel(260f, 0.66f)
             }
-            else -> { a.set(W / 2, sbH, 0f, 0f, 0f); b.set(W / 2, 0f, 0f, 0f, 0f); neck.set(W / 2, 0f, 0f, 0f, 0f) }
+            else -> {
+                a.set(W / 2, sbH, 0f, 0f, 0f); b.set(W / 2, 0f, 0f, 0f, 0f); neck.set(W / 2, 0f, 0f, 0f, 0f)
+                if (inboxOnly() && mode == Mode.COMPACT) { hole.set(cx - hr, cy - hr, hr * 2, hr * 2, hr); a.set(cx - hr, cy - hr, hr * 2, hr * 2, hr); inboxDrop() }
+            }
         }
     }
 
@@ -643,9 +647,21 @@ class DropOverlay(
         if (mode != Mode.COMPACT && mode != Mode.SPLIT) { layoutInk(); return }
         val rr = hr + dp(2f)
         a.set(cx - rr, cy - rr, rr * 2, rr * 2, rr)
-        b.set(cx - rr, cy - rr, rr * 2, rr * 2, rr)
-        neck.set(cx - hr / 2, cy, hr, 1f, hr / 2)
+        if (inboxOnly()) inboxDrop() else {
+            b.set(cx - rr, cy - rr, rr * 2, rr * 2, rr)
+            neck.set(cx - hr / 2, cy, hr, 1f, hr / 2)
+        }
         a.feel(300f, 0.6f); b.feel(300f, 0.6f)
+    }
+
+    /** Bara notiser i Halo/Ljuslisten: en liten droppe med klocka och antal flyter ut ur hålet. */
+    private fun inboxDrop() {
+        val h = dp(24f) * sc
+        val t = Hub.inboxList().size.toString()
+        val w = dp(34f) + textW(t, 11.5f, bold)
+        b.set(cx + hr + dp(7f), cy - h / 2, w, h, h / 2)
+        neck.set(cx, cy - dp(5f), hr + dp(14f), dp(10f), dp(5f))
+        b.feel(300f, 0.5f)
     }
 
     private fun layoutPearls() {
@@ -1942,31 +1958,72 @@ class DropOverlay(
         text(c, t, p.x - textW(t, 11f, bold) / 2, p.y + sp(4f), 11f, 0xFF111111.toInt(), bold, w, al)
     }
 
-    /** Bara notiser, inga aktiviteter: appikoner och antal. */
+    /** Bara notiser, inga aktiviteter: varje stil visar klocka och antal i sin egen form. */
     private fun inboxMini(c: Canvas, r: RectF, al: Float) {
         val list = Hub.inboxList()
         val n = list.size
-        if (style == "halo" || style == "bar" || style == "tide" || r.width() < dp(60f)) {
-            val p = badgeSpot(r)
-            val t = n.toString()
-            val w = dp(30f) + textW(t, 11f, bold); val h = dp(22f)
-            btnBadge.set(p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2)
-            fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawRoundRect(btnBadge, h / 2, h / 2, fill)
-            icon(c, R.drawable.ic_bell, btnBadge.left + dp(12f), p.y, dp(13f), fadeC(Color.WHITE, al))
-            text(c, t, btnBadge.left + dp(21f), p.y + sp(4f), 11f, Color.WHITE, bold, w, al)
-            return
+        val t = if (n > 99) "99+" else n.toString()
+        fun bellCount(x: Float, y: Float, size: Float = 11.5f) {
+            val w = dp(16f) + dp(4f) + textW(t, size, bold)
+            icon(c, R.drawable.ic_bell, x - w / 2 + dp(8f), y, dp(14f), fadeC(Color.WHITE, al))
+            text(c, t, x - w / 2 + dp(20f), y + sp(size * 0.36f), size, Color.WHITE, bold, w, al)
         }
-        val s = min(r.height() - dp(8f), dp(22f))
-        var x = r.left + dp(6f) + s / 2
-        list.take(3).forEach { p ->
-            fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawCircle(x, r.centerY(), s / 2 + dp(1.5f), fill)
-            avatarIn(c, p, x, r.centerY(), s / 2, al)
-            x += s * 0.72f
+        when (style) {
+            "halo", "bar" -> { b.rect(rB); if (rB.width() > dp(20f)) bellCount(rB.centerX(), rB.centerY()); btnBadge.set(rB) }
+            "tide" -> {
+                val y = lineY - dp(16f)
+                val w = dp(40f) + textW(t, 11.5f, bold); val h = dp(24f)
+                btnBadge.set(screenW / 2f - w / 2, y - h / 2, screenW / 2f + w / 2, y + h / 2)
+                fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawRoundRect(btnBadge, h / 2, h / 2, fill)
+                bellCount(btnBadge.centerX(), btnBadge.centerY())
+                fill.color = fadeC(0x4DFFFFFF, al); c.drawRoundRect(screenW * 0.42f, lineY - dp(2f), screenW * 0.58f, lineY + dp(2f), dp(2f), dp(2f), fill)
+            }
+            "pearls" -> {
+                centerText(c, t, r.centerX(), r.centerY() + sp(4.5f), 12.5f, Color.WHITE, bold, r.width(), al)
+                btnBadge.set(r)
+            }
+            "orb" -> {
+                icon(c, R.drawable.ic_bell, r.centerX(), r.centerY() - r.height() * 0.13f, r.width() * 0.34f, fadeC(Color.WHITE, al))
+                centerText(c, t, r.centerX(), r.centerY() + r.height() * 0.3f, 11.5f, Color.WHITE, bold, r.width(), al)
+                btnBadge.set(r)
+            }
+            "edge" -> {
+                val x = if (leftSide()) r.right - r.height() * 0.27f else r.left + r.height() * 0.27f
+                icon(c, R.drawable.ic_bell, x, r.centerY() - dp(8f), dp(15f), fadeC(Color.WHITE, al))
+                centerText(c, t, x, r.centerY() + dp(13f), 11f, Color.WHITE, bold, dp(30f), al)
+                btnBadge.set(r)
+            }
+            "corner" -> {
+                val R0 = r.width() / 2
+                val x = if (leftSide()) r.centerX() + R0 * 0.42f else r.centerX() - R0 * 0.42f
+                val y = r.centerY() - R0 * 0.42f
+                icon(c, R.drawable.ic_bell, x, y - dp(7f), dp(17f), fadeC(Color.WHITE, al))
+                centerText(c, t, x, y + dp(14f), 11.5f, Color.WHITE, bold, dp(36f), al)
+                btnBadge.set(r)
+            }
+            "clock" -> {
+                val base = r.centerY() + sp(4f)
+                val ct = clockStr()
+                text(c, ct, r.left + dp(10f), base, 12f * fsF, Color.WHITE, bold, dp(60f), al)
+                val x = r.left + dp(10f) + textW(ct, 12f * fsF, bold) + dp(7f)
+                fill.color = fadeC(0x66FFFFFF, al); c.drawCircle(x, r.centerY(), dp(2f), fill)
+                bellCount(x + dp(8f) + (dp(20f) + textW(t, 11.5f, bold)) / 2, r.centerY())
+                btnBadge.set(r)
+            }
+            else -> {
+                // Bläck: appikoner till vänster om hålet, klocka och antal till höger
+                val s = min(r.height() - dp(8f), dp(20f))
+                var x = r.left + dp(5f) + s / 2
+                list.take(2).forEach { p ->
+                    fill.color = fadeC(0xFF1C1C1E.toInt(), al); c.drawCircle(x, r.centerY(), s / 2 + dp(1.5f), fill)
+                    avatarIn(c, p, x, r.centerY(), s / 2, al)
+                    x += s * 0.75f
+                }
+                val rs = cx + hr + dp(6f)
+                bellCount((rs + r.right - dp(6f)) / 2, r.centerY())
+                btnBadge.set(r)
+            }
         }
-        val t = if (n == 1) "1 notis" else "$n notiser"
-        val tx = x + s / 2 - dp(2f)
-        text(c, t, tx, r.centerY() + sp(4f), 11.5f, Color.WHITE, bold, r.right - tx - dp(8f), al)
-        btnBadge.set(r)
     }
 
     /** Notiser som svepts bort men kan ångras i 3 sekunder. */

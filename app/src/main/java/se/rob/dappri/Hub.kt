@@ -139,7 +139,7 @@ object Tint {
 class Cfg {
     var size = 100; var width = 100; var round = 100; var border = 0; var shadow = 40; var fill = 94
     var offX = 0; var offY = 0; var fs = 11
-    var tone = "neutral"; var mode = "system"; var color = "blue"; var side = "right"
+    var tone = "neutral"; var mode = "dark"; var color = "blue"; var side = "right"
     var bounce = "med"; var speed = "normal"
     var stretch = true; var haptic = true; var autoHide = true
     var showArt = true; var showTitle = true; var showTime = true
@@ -149,7 +149,7 @@ class Cfg {
         size = p.getInt("c_size", 100); width = p.getInt("c_width", 100); round = p.getInt("c_round", 100)
         border = p.getInt("c_border", 0); shadow = p.getInt("c_shadow", 40); fill = p.getInt("c_fill", 94)
         offX = p.getInt("c_offx", 0); offY = p.getInt("c_offy", 0); fs = p.getInt("c_fs", 11)
-        tone = p.getString("c_tone", "neutral") ?: "neutral"; mode = p.getString("c_mode", "system") ?: "system"
+        tone = p.getString("c_tone", "neutral") ?: "neutral"; mode = p.getString("c_mode", "dark") ?: "dark"
         color = p.getString("c_color", "blue") ?: "blue"; side = p.getString("c_side", "right") ?: "right"
         bounce = p.getString("c_bounce", "med") ?: "med"; speed = p.getString("c_speed", "normal") ?: "normal"
         stretch = p.getBoolean("c_stretch", true); haptic = p.getBoolean("c_haptic", true); autoHide = p.getBoolean("c_autohide", true)

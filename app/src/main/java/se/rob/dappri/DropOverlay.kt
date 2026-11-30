@@ -568,7 +568,7 @@ class DropOverlay(
 
     /** Klockan: aktiviteten växer ut ur statusradens klocka. */
     private fun clockLeft() = dp(8f) + ox
-    private fun clockW(split: Boolean) = (dp(124f) + if (split) dp(58f) else 0f) * sc * wf
+    private fun clockW(split: Boolean) = (dp(124f) + if (split) dp(58f) else 0f) * sc * wf + badgeRoom()
 
     private fun layoutClock() {
         val bh = bandH; val x0 = clockLeft(); val y0 = cy - bh / 2 + oy
@@ -1400,7 +1400,8 @@ class DropOverlay(
         val cfg = Hub.cfg
         if (m != null) {
             if (cfg.showArt) { art(c, m.art, RectF(x, r.centerY() - s / 2, x + s, r.centerY() + s / 2), s / 2, m.accent, al); x += s + dp(5f) }
-            val rem = if (m.durationMs > 0) "-" + Fmt.dur(m.durationMs - m.position()) else ""
+            val left = m.durationMs - m.position()
+            val rem = if (m.durationMs > 0 && left >= 1000) "-" + Fmt.dur(left) else Fmt.dur(m.position())
             if (cfg.showTime && rem.isNotEmpty()) { text(c, rem, x, base, 11.5f * fsF, m.accent, bold, dp(60f), al); x += textW(rem, 11.5f * fsF, bold) + dp(6f) }
         } else if (l != null) {
             liveGlyph(c, l, x + s / 2, r.centerY(), s * 0.8f, fadeC(l.accent, al)); x += s + dp(5f)
@@ -1408,7 +1409,7 @@ class DropOverlay(
         }
         if (right != null) {
             val tt = right.timeText() ?: right.title
-            text(c, tt, r.right - dp(10f), base, 11.5f * fsF, right.accent, bold, dp(56f), al, alignRight = true)
+            text(c, tt, r.right - dp(10f) - badgeRoom(), base, 11.5f * fsF, right.accent, bold, dp(56f), al, alignRight = true)
         }
     }
 

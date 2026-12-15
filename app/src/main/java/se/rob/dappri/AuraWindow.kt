@@ -262,12 +262,20 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     private var artData = ""
     private val iconData = HashMap<String, String>()
 
-    private val homePkg by lazy {
-        try { ctx.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
-            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: "" } catch (e: Throwable) { "" }
+    /** Alla appar som kan vara hemskärm (One UI Home och egna launchers). */
+    private var homes: Set<String> = emptySet(); private var homesAt = 0L
+    private fun homePkgs(): Set<String> {
+        if (homes.isEmpty() || SystemClock.uptimeMillis() - homesAt > 60_000) {
+            homesAt = SystemClock.uptimeMillis()
+            homes = try {
+                ctx.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0)
+                    .map { it.activityInfo.packageName }.filter { it != "com.android.settings" && it != "android" }.toSet()
+            } catch (e: Throwable) { emptySet() }
+        }
+        return homes
     }
-    /** Stort glaskort på låsskärmen och hemskärmen (där inget annat finns att läsa), smal remsa inne i appar. */
-    private fun big() = locked || Hub.fgPkg == homePkg || Hub.fgPkg.isEmpty()
+    /** Hjulet på låsskärmen och hemskärmen (där inget annat finns att läsa), smal remsa inne i appar. */
+    private fun big() = locked || Hub.fgPkg.isEmpty() || Hub.fgPkg in homePkgs()
 
     private fun hidden(): Boolean {
         val m = wm.currentWindowMetrics.bounds

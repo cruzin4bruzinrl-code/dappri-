@@ -435,12 +435,12 @@ class DropOverlay(
     }
     private fun syncCam() {
         val v = camBusy.isNotEmpty() && !torchOn
-        if (v != Hub.camInUse) { Hub.camInUse = v; post { content.invalidate() } }
+        if (v != Hub.camInUse) { Hub.camInUse = v; post { content.invalidate(); Hub.changed() } }
     }
     private val micCb = object : android.media.AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
             val v = !configs.isNullOrEmpty()
-            if (v != Hub.micInUse) { Hub.micInUse = v; content.invalidate() }
+            if (v != Hub.micInUse) { Hub.micInUse = v; content.invalidate(); Hub.changed() }
         }
     }
 
@@ -563,6 +563,7 @@ class DropOverlay(
         // samtal visas inte i droppen när telefonens egen samtalsskärm redan är framme
         val peek = Hub.peek?.takeUnless { it.call && (!Hub.cfg.callPeek || (Hub.fgPkg in CALL_UI && !Hub.cfg.callTakeover)) }
         val next = when {
+            style == "aura" -> Mode.HIDDEN // Aura ritas av AuraWindow
             landscape -> Mode.HIDDEN
             locked && !Hub.cfg.lock && !(peek?.call ?: false) -> Mode.HIDDEN
             peek != null && (peek.call || (!suppressed() && !sleeping())) -> Mode.PEEK
@@ -1416,7 +1417,7 @@ class DropOverlay(
 
     private fun drawContent(c: Canvas) {
         val al = fade.value.coerceIn(0f, 1f)
-        if (style == "aura") {
+        if (false && style == "aura") {
             syncOffset()
             c.save(); c.translate(-winX.toFloat(), -winY.toFloat())
             auraPriv(c)

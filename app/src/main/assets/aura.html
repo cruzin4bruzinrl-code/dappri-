@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.32,1.25,.45,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 "Google Sans",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0}
+/* glaset: mörkt tonat glas med ljus kant, läsbart ovanpå allt */
+.gl{position:fixed;background:linear-gradient(170deg,rgba(74,80,100,.86),rgba(26,29,40,.9));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12)}
+#neck{z-index:4;left:0;top:0;width:92px;transition:opacity .35s,transform .45s var(--spr);transform-origin:50% 18px;box-shadow:none}
+#card{z-index:5;left:0;top:0;border-radius:26px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12),0 14px 34px rgba(0,0,0,.4);
+  transition:left .55s var(--spr),top .55s var(--spr),width .55s var(--spr),height .55s var(--spr),border-radius .5s,opacity .35s,transform .45s var(--spr);touch-action:none;contain:layout paint}
+#card::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(160,190,255,.28) 48%,rgba(255,255,255,.4) 50%,rgba(240,150,190,.28) 52%,transparent 58%);transform:translateX(-110%);pointer-events:none}
+#card.shine::after{animation:shine 1s cubic-bezier(.3,.6,.4,1)}
+@keyframes shine{to{transform:translateX(110%)}}
+.layer{position:absolute;left:0;top:0;transition:opacity .28s}
+.c{height:52px;display:flex;align-items:center;gap:10px;padding:0 8px 0 10px}
+.s{display:flex;align-items:center;justify-content:space-between;padding:0 9px;font:600 11.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.s .ic{width:12px;height:12px}.s .sl,.s .sr{display:flex;align-items:center;gap:4px}
+.s img.ai{width:16px;height:16px;border-radius:50%}
+.e{padding:16px 18px}
+.ci{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.ci img{width:19px;height:19px}
+.ic{width:19px;height:19px;flex:none}
+.cm{flex:1;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap}
+.cm b{font:600 15px "Google Sans",Roboto,sans-serif;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cm span{font:500 12px "Google Sans",Roboto,sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.mb{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13)}
+.mb:active,.tb:active,.cbt:active{transform:scale(.92)}
+.art{width:34px;height:34px;flex:none;border-radius:10px;background:#5b4a8a center/cover}
+.row{display:flex;align-items:center;gap:10px}
+.lab{font:600 14px "Google Sans",Roboto,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab b{color:#fff}
+.sp{flex:1}
+.big{font:500 40px/1.05 "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:500 13.5px "Google Sans",Roboto,sans-serif;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:10px;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:3px;background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570)}
+.times{display:flex;justify-content:space-between;font:500 11.5px "Google Sans",Roboto,sans-serif;color:var(--dim);margin-top:6px;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:14px}
+.tb{flex:1;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.14);font:600 14px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;padding:0 10px;transition:transform .15s}
+.tb.pri{background:#d3e3fd;color:#0b1d3a}
+.tb.warm{flex:none;height:32px;padding:0 14px;background:rgba(255,206,130,.2);color:#ffe0ae}
+.cbt{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14)}
+.cbt.pri{background:#d3e3fd}
+.mtxt{display:flex;flex-direction:column;overflow:hidden;white-space:nowrap;flex:1}
+.mtxt b{font:600 16px "Google Sans",Roboto,sans-serif;overflow:hidden;text-overflow:ellipsis}.mtxt span{font:500 13px "Google Sans",Roboto,sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.sld{display:flex;align-items:center;gap:8px;margin-top:14px}
+.trk{position:relative;flex:1;height:44px;touch-action:none}
+.trk::before{content:"";position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}
+.trk .fill{position:absolute;left:0;top:20px;height:4px;border-radius:2px;background:linear-gradient(90deg,rgba(255,206,130,.35),#ffd79a);transition:width .3s var(--spr)}
+.trk .st{position:absolute;top:19px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:rgba(255,255,255,.4)}
+.trk .th{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fffaf0,#ffd79a);box-shadow:0 0 0 4px rgba(255,215,154,.18);transition:left .3s var(--spr)}
+.bub{position:fixed;z-index:5;left:0;top:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;transition:transform .5s var(--spr),opacity .3s}
+.bub .ic,.bub img{width:17px;height:17px}
+.eqm{display:inline-flex;gap:2px;align-items:flex-end;height:12px}.eqm i{width:2.5px;background:#c9b6ff;border-radius:1px;animation:eqm .5s ease-in-out infinite alternate}.eqm i:nth-child(2){animation-delay:-.2s}.eqm i:nth-child(3){animation-delay:-.35s}
+.eqm.off i{animation:none;height:3px}
+@keyframes eqm{from{height:3px}to{height:12px}}
+.recd{width:10px;height:10px;border-radius:50%;background:#f28b82;animation:rp 1.2s ease-in-out infinite}
+@keyframes rp{50%{opacity:.35}}
+.wig{animation:wig .6s ease-in-out 2}@keyframes wig{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+#beam{position:fixed;z-index:3;left:0;top:0;width:100%;height:320px;pointer-events:none;opacity:0;transition:opacity .4s;background:linear-gradient(rgba(255,214,150,.3),rgba(255,214,150,0))}
+@media (prefers-reduced-motion:reduce){#card,#neck,.bub{transition:opacity .2s!important}}
+</style>
+</head>
+<body>
+<div id="beam"></div>
+<div id="neck" class="gl" style="opacity:0"></div>
+<div id="card" class="gl" style="opacity:0"><div class="layer c" id="lc"></div><div class="layer e" id="le"></div></div>
+<div id="bubs"></div>
+<canvas id="fx"></canvas>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const fx = $('#fx'), g = fx.getContext('2d'), card = $('#card'), neck = $('#neck'), lc = $('#lc'), le = $('#le');
+const B = window.Bridge || { ready() {}, hit() {}, act() {}, lamp() {} };
+const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const DPR = Math.min(devicePixelRatio || 1, 1.5);
+const two = n => String(n).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
+const GEM = [[66, 133, 244], [155, 114, 203], [217, 101, 112]];
+const gem = u => { u = clamp(u, 0, 1) * 2; const i = Math.min(1, Math.floor(u)), f = u - i, a = GEM[i], b = GEM[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+const hexRgb = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const IC = {
+  timer: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/></svg>',
+  alarm: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M4 5l3-2.5M20 5l-3-2.5"/></svg>',
+  bolt: '<svg class="ic" viewBox="0 0 24 24" fill="#7af0b8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  torch: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffd79a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v4l-2 4v10H9V11L7 7z"/><path d="M7 7h10M12 14v2"/></svg>',
+  power: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffd79a" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8M6.4 7a8 8 0 1 0 11.2 0"/></svg>',
+  play: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pause: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  playD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pauseD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  prev: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M18 5.5v13L9 12zM6 5.5h2v13H6z"/></svg>', next: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M6 5.5v13l9-6.5zM16 5.5h2v13h-2z"/></svg>',
+  note: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#c9b6ff" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  minus: '<svg class="ic" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>', plus: '<svg class="ic" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>',
+  nav: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/></svg>',
+  cal: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#d7aefb" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  rec: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f28b82"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="#f28b82" stroke-width="1.6" opacity=".6"/></svg>',
+  plug: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg>',
+  dot: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#fff"/></svg>'
+};
+const small = s => s.replace('class="ic"', 'class="ic" style="width:12px;height:12px"');
+
+// ================= GEOMETRI FRÅN TELEFONEN =================
+let W = innerWidth, H = innerHeight, CAM = { x: innerWidth / 2, y: 17, r: 6 }, SB = 34, Z = 46;
+function size() {
+  W = innerWidth; H = innerHeight; fx.width = W * DPR; fx.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  Z = Math.max(SB, CAM.y + CAM.r + 4) + 8;
+  const nh = Math.max(20, Z - CAM.y + 18 + 1);
+  neck.style.left = (CAM.x - 46) + 'px'; neck.style.top = (CAM.y - 18) + 'px'; neck.style.height = nh + 'px';
+  const m = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 ${nh}'><path d='M0 ${nh}C28 ${nh} 30 ${nh - 11} 30 18A16 16 0 0 1 62 18C62 ${nh - 11} 64 ${nh} 92 ${nh}Z'/></svg>`)}") 0 0/100% 100%`;
+  neck.style.webkitMask = m; neck.style.mask = m; le.style.width = (W - 28) + 'px'; lastKey = '';
+}
+addEventListener('resize', () => { size(); layout(); });
+
+// ================= LÄGET (kommer från Android) =================
+let S = { locked: false, hide: true, media: null, lives: [], lamp: null, priv: {}, flash: null, toast: null };
+let items = [], primary = null, expanded = false, mini = false, shown = false, shownG = null, toast = null, contentKey = '';
+const at0 = Date.now();
+function kindOf(l) {
+  if (l.label === 'Timer') return 'timer'; if (l.label === 'Alarm') return 'alarm'; if (l.label === 'Navigering') return 'nav';
+  if (l.label === 'Laddar') return 'ladd'; if (l.label === 'Möte') return 'mote'; if (l.label === 'Skärminspelning') return 'rec'; return 'live';
+}
+function liveVals(l) {
+  const now = Date.now(); let t = null, frac = null;
+  if (l.chrono) t = dur(l.down ? l.when - now : now - l.when);
+  if (l.max > 0) frac = clamp(l.prog / l.max, 0, 1);
+  else if (l.chrono && l.down) frac = clamp((l.when - now) / Math.max(1000, l.when - l.first), 0, 1);
+  const k = kindOf(l);
+  let big = t ?? (l.max > 0 ? Math.round(frac * 100) + ' %' : l.title), sm = (t || l.max > 0) ? (l.title !== big ? l.title : l.label) : (l.text || l.label);
+  if (k === 'mote') { const m = Math.ceil((l.when - now) / 60000); big = l.title; sm = (m > 0 ? 'om ' + m + ' min' : 'nu') + (l.text ? ' · ' + l.text : ''); }
+  if (k === 'nav') { big = l.title; sm = l.text; frac = null; }
+  if (k === 'ladd') { big = l.max > 0 ? Math.round(frac * 100) + ' %' : l.text; sm = l.title; }
+  return { t, frac, big, sm, k };
+}
+const iconOf = it => {
+  if (it.type === 'musik') return IC.note; if (it.type === 'lampa') return IC.torch;
+  const k = kindOf(it.l); if (k === 'timer') return IC.timer; if (k === 'alarm') return IC.alarm; if (k === 'nav') return IC.nav; if (k === 'ladd') return IC.bolt; if (k === 'mote') return IC.cal; if (k === 'rec') return IC.rec;
+  return it.l.icon ? `<img src="${it.l.icon}" alt="">` : IC.dot;
+};
+const colOf = it => it.type === 'musik' ? null : it.type === 'lampa' ? [255, 215, 150] : hexRgb(it.l.accent);
+
+window.AURA = {
+  set(json) { try { apply(typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.log('aura', e); } },
+  outside() { if (expanded) setExp(false); },
+};
+function apply(s) {
+  const was = S; S = s; CAM = s.cam || CAM; SB = s.sb || SB;
+  if (s.cam && (!was.cam || was.cam.x !== s.cam.x || was.cam.y !== s.cam.y || was.sb !== s.sb)) size();
+  const next = [];
+  if (s.lamp && s.lamp.on) next.push({ id: 'lampa', type: 'lampa' });
+  (s.lives || []).forEach(l => next.push({ id: 'l:' + l.key, type: 'live', l }));
+  if (s.media) next.push({ id: 'musik', type: 'musik', m: s.media });
+  const oldIds = items.map(i => i.id), newIds = next.map(i => i.id);
+  const added = newIds.filter(i => !oldIds.includes(i)), gone = oldIds.filter(i => !newIds.includes(i));
+  gone.forEach(id => { const p = bubs[id] && bubs[id]._p; if (p) suck(p); if (id === 'lampa') lampOffFx(); });
+  items = next;
+  if (added.length) { primary = added[added.length - 1]; mini = false; }
+  if (!items.find(i => i.id === primary)) primary = items.length ? items[0].id : null;
+  if (!primary) { expanded = false; mini = false; }
+  if (s.toast && (!was.toast || was.toast.key !== s.toast.key)) showToast(s.toast);
+  if (s.flash && (!was.flash || was.flash.at !== s.flash.at)) flashUntil = performance.now() + s.flash.ms;
+  const wasShown = shown;
+  layout();
+  if (added.length && wasShown && !s.hide) { anim2 = { t0: performance.now() }; setTimeout(shineCard, 420); }
+}
+const P = () => items.find(i => i.id === primary);
+
+// ================= INNEHÅLL =================
+function comp(it) {
+  if (it.type === 'musik') { const m = it.m; return `<div class="art" style="${m.art ? `background-image:url(${m.art})` : ''}"></div><div class="cm"><b>${esc(m.title)}</b><span>${esc(m.artist)}</span></div><button class="mb" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pause : IC.play}</button>`; }
+  if (it.type === 'lampa') return `<div class="ci" style="background:rgba(255,206,130,.2)">${IC.torch}</div><div class="cm"><b>Ficklampa</b><span>Nivå ${S.lamp.lvl} av 5</span></div><button class="mb" data-c="lo" aria-label="Släck">${IC.power}</button>`;
+  const v = liveVals(it.l), c = colOf(it);
+  return `<div class="ci" style="background:${rgba(c, .2)}">${iconOf(it)}</div><div class="cm"><b data-big></b><span data-sm></span></div>${it.l.acts && it.l.acts.length && v.k !== 'live' ? `<button class="mb" data-c="a0" aria-label="${esc(it.l.acts[0])}" style="width:auto;padding:0 12px;border-radius:18px;font:600 12.5px Roboto,sans-serif">${esc(it.l.acts[0])}</button>` : ''}`;
+}
+function full(it) {
+  if (it.type === 'musik') { const m = it.m; return `<div class="row"><div class="art" style="width:52px;height:52px;border-radius:12px;${m.art ? `background-image:url(${m.art})` : ''}"></div><div class="mtxt"><b>${esc(m.title)}</b><span>${esc(m.artist)}</span></div>
+    <button class="cbt" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cbt pri" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pauseD : IC.playD}</button><button class="cbt" data-c="mn" aria-label="Nästa">${IC.next}</button></div>
+    <div class="bar" data-bar style="margin-top:14px"><i data-fill></i></div><div class="times"><span data-pos></span><span>${m.dur > 0 ? dur(m.dur) : ''}</span></div>`; }
+  if (it.type === 'lampa') { const l = S.lamp.lvl; return `<div class="row"><div class="ci" style="width:30px;height:30px;background:rgba(255,206,130,.2)">${IC.torch}</div><span class="lab"><b>Ficklampa</b> · Nivå ${l} av 5</span><span class="sp"></span><button class="tb warm" data-c="lo">Släck</button></div>
+    <div class="sld"><button class="cbt" data-c="l-" aria-label="Svagare">${IC.minus}</button><div class="trk" data-trk><i class="fill" style="width:${(l - 1) / 4 * 100}%"></i>${[0, 1, 2, 3, 4].map(i => `<i class="st" style="left:${i * 25}%"></i>`).join('')}<i class="th" style="left:${(l - 1) / 4 * 100}%"></i></div><button class="cbt" data-c="l+" aria-label="Starkare">${IC.plus}</button></div>`; }
+  const L = it.l, v = liveVals(L), c = colOf(it);
+  const acts = (L.acts || []).slice(0, 3).map((a, i) => `<button class="tb ${i === 0 ? 'pri' : ''}" data-c="a${i}">${esc(a)}</button>`).join('');
+  return `<div class="row"><div class="ci" style="width:28px;height:28px;background:${rgba(c, .2)}">${iconOf(it)}</div><span class="lab"><b>${esc(L.label)}</b>${L.app && L.app !== L.label ? ' · ' + esc(L.app) : ''}</span></div>
+    <div class="big" data-big style="${v.k === 'nav' || v.k === 'mote' || (!v.t && L.max <= 0) ? 'font-size:24px;margin-top:10px' : ''}"></div><div class="sub" data-sm></div>
+    ${v.frac != null && v.k !== 'timer' ? `<div class="bar" data-bar><i data-fill style="${v.k === 'ladd' ? 'background:linear-gradient(90deg,#1f9e6e,#7af0b8)' : ''}"></i></div>` : ''}
+    <div class="btns">${acts}<button class="tb" data-c="open">Öppna</button></div>`;
+}
+const EH = it => it.type === 'musik' ? 132 : it.type === 'lampa' ? 128 : (liveVals(it.l).frac != null && kindOf(it.l) !== 'timer' ? 184 : 168);
+function slim(it) {
+  const others = items.filter(k => k.id !== it.id).slice(0, 3).map(k => small(iconOf(k))).join('');
+  let L;
+  if (it.type === 'musik') L = `<span class="sl"><img class="ai" src="${it.m.art || 'data:,'}" style="${it.m.art ? '' : 'display:none'}" alt=""><i class="eqm ${it.m.playing ? '' : 'off'}"><i></i><i></i><i></i></i></span>`;
+  else if (it.type === 'lampa') L = `<span class="sl" style="color:#ffd79a">${small(IC.torch)}${S.lamp.lvl}/5</span>`;
+  else L = `<span class="sl" style="color:${rgba(colOf(it), 1)}">${small(iconOf(it))}<b data-short></b></span>`;
+  return L + `<span class="sr">${others}</span>`;
+}
+
+// ================= GEOMETRI =================
+function geo() {
+  if (S.hide) return null;
+  if (toast) return { x: CX() - 140, y: Z, w: 280, h: 52, r: 26 };
+  const it = P(); if (!it || mini) return null;
+  if (expanded) return { x: 14, y: Z, w: W - 28, h: EH(it), r: 30 };
+  if (!S.locked) { const h = clamp(SB - 8, 22, 28), w = 132; return { x: CAM.x - w / 2, y: CAM.y - h / 2, w, h, r: h / 2, slim: true }; }
+  const w = items.length >= 4 ? 196 : 220; return { x: CX() - w / 2, y: Z, w, h: 52, r: 26 };
+}
+const CX = () => CAM.x;
+const bubs = {};
+function layout() {
+  const G = geo(), it = P();
+  if (G) {
+    card.style.left = G.x + 'px'; card.style.top = G.y + 'px'; card.style.width = G.w + 'px'; card.style.height = G.h + 'px'; card.style.borderRadius = G.r + 'px';
+    if (!shown) {
+      card.style.transition = 'none'; card.style.opacity = 0; card.style.transform = 'none'; card.offsetWidth; card.style.transition = '';
+      setTimeout(() => { if (shown) { card.style.opacity = 1; if (!shownG?.slim) { neck.style.opacity = 1; neck.style.transform = 'none'; } } }, G.slim ? 120 : 380);
+      shown = true; if (!G.slim) anim = { k: 'in', t0: performance.now(), G };
+    } else { card.style.opacity = 1; card.style.transform = 'none'; neck.style.opacity = G.slim ? 0 : 1; neck.style.transform = 'none'; }
+    shownG = G;
+  } else if (shown) {
+    shown = false; if (shownG && !shownG.slim) anim = { k: 'out', t0: performance.now(), G: shownG };
+    card.style.opacity = 0; card.style.transform = 'scale(.6) translateY(-20px)'; neck.style.opacity = 0; neck.style.transform = 'scale(.5)';
+  }
+  // innehåll: byggs bara om när något som syns har ändrats
+  const key = JSON.stringify([toast && toast.key, G && G.slim, expanded, it && it.id, it && it.type === 'musik' ? [it.m.title, it.m.artist, it.m.playing, !!it.m.art] : it && it.type === 'lampa' ? S.lamp.lvl : it && [it.l.title, it.l.label, (it.l.acts || []).join()], items.map(i => i.id).join()]);
+  if (key !== contentKey) {
+    contentKey = key;
+    if (toast) { lc.className = 'layer c'; lc.innerHTML = `<div class="ci wig">${toast.icon === 'plug' ? IC.plug : IC.bolt}</div><div class="cm"><b>${esc(toast.title)}</b><span>${esc(toast.sub)}</span></div>`; }
+    else if (it) { lc.className = 'layer ' + (G && G.slim ? 's' : 'c'); lc.innerHTML = G && G.slim ? slim(it) : comp(it); le.innerHTML = full(it); }
+    recache(); bindTrack();
+  }
+  if (G) lc.style.width = G.w + 'px';
+  if (G && G.slim) lc.style.height = G.h + 'px'; else lc.style.height = '';
+  lc.style.opacity = !expanded || toast ? 1 : 0; le.style.opacity = expanded && !toast ? 1 : 0;
+  lc.style.pointerEvents = lc.style.opacity === '1' ? 'auto' : 'none'; le.style.pointerEvents = le.style.opacity === '1' ? 'auto' : 'none';
+  // bubblorna: det som också är igång (inte i appar, där räcker remsan)
+  let others = !G || G.slim || mini ? [] : items.filter(t => t.id !== primary);
+  const cap = expanded || toast ? 6 : 3; if (others.length > cap) others = others.slice(0, cap);
+  for (const k in bubs) if (!others.find(o => o.id === k)) { const b = bubs[k]; b.style.opacity = 0; setTimeout(() => b.remove(), 300); delete bubs[k]; }
+  const n = others.length;
+  others.forEach((o, i) => {
+    let b = bubs[o.id]; if (!b) { b = bubs[o.id] = document.createElement('button'); b.className = 'bub gl'; b.innerHTML = iconOf(o); const id = o.id;
+      b.addEventListener('click', e => { e.stopPropagation(); switchTo(id); }); $('#bubs').appendChild(b); b.style.opacity = 0; b.style.transform = `translate(${CX() - 20}px,${CAM.y - 20}px) scale(.3)`; b.offsetWidth; }
+    let x, y;
+    if (expanded || toast) { x = CX() + (i - (n - 1) / 2) * 50; y = G.y + G.h + 24 + 20; }
+    else { const R = G.x + G.w + 8 + 20, L = G.x - 8 - 20; x = [R, L, R + 46][i] ?? R; y = G.y + 26; }
+    b.style.opacity = 1; b.style.transform = `translate(${x - 20}px,${y - 20}px)`; b._p = { x, y };
+  });
+  reportHit(G);
+  lastKey = ''; wake();
+}
+function reportHit(G) {
+  const r = [];
+  if (G) r.push([G.x, G.y - (G.slim ? 6 : 0), G.w, G.h + (G.slim ? 12 : 0)]);
+  for (const k in bubs) { const p = bubs[k]._p; if (p && bubs[k].style.opacity !== '0') r.push([p.x - 22, p.y - 22, 44, 44]); }
+  if (mini && items.length && !S.hide) r.push([CAM.x - 26, CAM.y - 26, 52, 52]);
+  B.hit(JSON.stringify(r));
+}
+function shineCard() { card.classList.remove('shine'); void card.offsetWidth; card.classList.add('shine'); }
+function switchTo(id) { if (id === primary) return; const b = bubs[id] && bubs[id]._p; primary = id; mini = false; if (b && shownG) bridge(b, { x: shownG.x + 30, y: shownG.y + 26 }); shineCard(); layout(); }
+function setExpRaw() {}
+function setExp(v) { if (!primary || mini || toast) v = false; if (v === expanded) return; expanded = v; layout(); }
+let toastH = 0;
+function showToast(t) { clearTimeout(toastH); toast = t; anim2 = { t0: performance.now() }; layout(); toastH = setTimeout(() => { toast = null; layout(); }, 2600); }
+
+// ================= TRYCK =================
+document.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; e.stopPropagation(); cmd(b.dataset.c, b); });
+function cmd(c, el) {
+  const it = P(); if (!it) return;
+  if (c === 'mm') B.act(S.media && S.media.playing ? 'pause' : 'play', '', 0);
+  if (c === 'mn') { B.act('next', '', 0); shineCard(); }
+  if (c === 'mp') { B.act('prev', '', 0); shineCard(); }
+  if (c === 'lo') B.lamp(0);
+  if (c === 'l-' || c === 'l+') setLvl(S.lamp.lvl + (c === 'l+' ? 1 : -1), el);
+  if (c[0] === 'a' && it.type === 'live') { B.act('action', it.l.key, +c.slice(1)); burstAt(el); }
+  if (c === 'open') { B.act('open', it.type === 'live' ? it.l.key : 'media', 0); setExp(false); }
+}
+function setLvl(n, src) { n = clamp(n, 1, 5); if (!S.lamp || n === S.lamp.lvl) return; const up = n > S.lamp.lvl; S.lamp.lvl = n; contentKey = ''; layout(); B.lamp(n); if (src) lightTo(src, up); }
+function bindTrack() {
+  const tr = le.querySelector('[data-trk]'); if (!tr) return;
+  const at = e => { const r = tr.getBoundingClientRect(); return 1 + Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 4); };
+  tr.addEventListener('pointerdown', e => { e.stopPropagation(); tr.setPointerCapture(e.pointerId); setLvl(at(e), tr.querySelector('.th')); tr._d = 1; });
+  tr.addEventListener('pointermove', e => { if (tr._d) setLvl(at(e), tr.querySelector('.th')); });
+  tr.addEventListener('pointerup', () => tr._d = 0);
+}
+let drag = null;
+card.addEventListener('pointerdown', e => { if (e.target.closest('[data-c],[data-trk]')) return; drag = { x: e.clientX, y: e.clientY, m: 0, lv0: S.lamp ? S.lamp.lvl : 3 }; try { card.setPointerCapture(e.pointerId); } catch {} });
+card.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
+  if (primary === 'lampa' && !expanded && !toast && Math.abs(dx) > Math.abs(dy) && drag.m > 10) { drag.adj = 1; setLvl(drag.lv0 + Math.round(dx / 34), { x: e.clientX, y: e.clientY }); } });
+card.addEventListener('pointerup', e => { const D = drag; drag = null; if (!D || toast) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (D.m < 10) { setExp(!expanded); return; }
+  if (dy < -24 && Math.abs(dy) > Math.abs(dx)) { if (primary === 'lampa' && !expanded) B.lamp(0); else if (expanded) setExp(false); else if (!shownG?.slim) { mini = true; layout(); } return; }
+  if (!D.adj && Math.abs(dx) > 40 && items.length > 1 && !expanded) { const i = items.findIndex(t => t.id === primary); switchTo(items[(i + (dx < 0 ? 1 : items.length - 1)) % items.length].id); } });
+card.addEventListener('pointercancel', () => drag = null);
+document.addEventListener('pointerdown', e => {
+  if (mini && Math.hypot(e.clientX - CAM.x, e.clientY - CAM.y) < 28) { mini = false; layout(); return; }
+  if (expanded && !e.target.closest('#card,.bub')) setExp(false);
+});
+
+// ================= PARTIKLAR MED UPPGIFT =================
+const PS = [];
+function spark(o) { wake(); PS.push(Object.assign({ k: 0, d: .8, s: 1.6, vx: 0, vy: 0, c: gem(rnd()), star: rnd() < .35 }, o)); }
+function bridge(a, b) { for (let i = 0; i < 26; i++) spark({ x: a.x, y: a.y, tx: b.x + (rnd() - .5) * 30, ty: b.y + (rnd() - .5) * 14, seek: 1, d: .5 + rnd() * .2, delay: i * .008, arc: (rnd() - .5) * 40 }); }
+function suck(p) { for (let i = 0; i < 18; i++) spark({ x: p.x + (rnd() - .5) * 30, y: p.y + (rnd() - .5) * 30, tx: CAM.x, ty: CAM.y, seek: 1, d: .45 + rnd() * .2 }); }
+function burstAt(el) { const r = el.getBoundingClientRect(); for (let i = 0; i < 16; i++) { const a = rnd() * 6.283; spark({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, d: .5 }); } }
+function lightTo(el, up) { const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: el.x, top: el.y, width: 0, height: 0 }, s = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  for (let i = 0; i < 14; i++) spark(up ? { x: s.x, y: s.y, tx: CAM.x, ty: CAM.y, seek: 1, d: .45 + rnd() * .15, delay: i * .015, c: [255, 215, 150], arc: (rnd() - .5) * 30 } : { x: CAM.x, y: CAM.y, tx: s.x + (rnd() - .5) * 20, ty: s.y, seek: 1, d: .45, delay: i * .015, c: [255, 215, 150] }); }
+function lampOffFx() { for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, R = 30 + rnd() * 60; spark({ x: CAM.x + Math.cos(a) * R, y: CAM.y + 20 + Math.sin(a) * R, tx: CAM.x, ty: CAM.y, seek: 1, d: .5, c: [255, 215, 150] }); } }
+const starImg = (() => { const Sz = 64, c = document.createElement('canvas'); c.width = c.height = Sz * 2; const x = c.getContext('2d'); x.translate(Sz, Sz);
+  const glow = x.createRadialGradient(0, 0, 0, 0, 0, Sz); glow.addColorStop(0, 'rgba(150,140,255,.55)'); glow.addColorStop(.35, 'rgba(150,140,255,.15)'); glow.addColorStop(1, 'rgba(150,140,255,0)'); x.fillStyle = glow; x.fillRect(-Sz, -Sz, Sz * 2, Sz * 2);
+  const s = Sz * .42, gr = x.createLinearGradient(-s, -s, s, s); gr.addColorStop(0, '#4285f4'); gr.addColorStop(.5, '#9b72cb'); gr.addColorStop(1, '#d96570'); x.fillStyle = gr; x.beginPath();
+  for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2; x.lineTo(Math.cos(an) * s, Math.sin(an) * s); x.quadraticCurveTo(0, 0, Math.cos(an + Math.PI / 2) * s, Math.sin(an + Math.PI / 2) * s); } x.fill(); return c; })();
+function star(x, y, s, rot, a) { if (s < .3 || a < .01) return; const z = s / (64 * .42) * 64; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(rot); g.drawImage(starImg, -z, -z, z * 2, z * 2); g.restore(); }
+function edge(G, d) { const r = G.r, per = 2 * (G.w + G.h - 4 * r) + 2 * Math.PI * r; d = ((d % per) + per) % per;
+  const segs = [[G.w / 2 - r, 'L', G.x + G.w / 2, G.y, 1, 0], [Math.PI * r / 2, 'A', G.x + G.w - r, G.y + r, -Math.PI / 2], [G.h - 2 * r, 'L', G.x + G.w, G.y + r, 0, 1], [Math.PI * r / 2, 'A', G.x + G.w - r, G.y + G.h - r, 0], [G.w - 2 * r, 'L', G.x + G.w - r, G.y + G.h, -1, 0], [Math.PI * r / 2, 'A', G.x + r, G.y + G.h - r, Math.PI / 2], [G.h - 2 * r, 'L', G.x, G.y + G.h - r, 0, -1], [Math.PI * r / 2, 'A', G.x + r, G.y + r, Math.PI], [G.w / 2 - r, 'L', G.x + r, G.y, 1, 0]];
+  for (const s of segs) { if (d <= s[0]) return s[1] === 'L' ? [s[2] + s[4] * d, s[3] + s[5] * d] : [s[2] + Math.cos(s[4] + d / r) * r, s[3] + Math.sin(s[4] + d / r) * r]; d -= s[0]; }
+  return [G.x + G.w / 2, G.y]; }
+let edgeCache = null;
+function edgePts(G) { const key = [G.x, G.y, G.w, G.h, G.r].join(); if (edgeCache && edgeCache.key === key) return edgeCache; const per = 2 * (G.w + G.h - 4 * G.r) + 2 * Math.PI * G.r, pts = [];
+  for (let d = 0; d <= per / 2; d += 4) pts.push([edge(G, d), edge(G, -d)]); return edgeCache = { key, pts, grad: null }; }
+function ribbon(G, f, a) {
+  if (f <= 0 || a <= 0) return; const E = edgePts(G), n = Math.max(1, Math.floor(E.pts.length * clamp(f, 0, 1)));
+  if (!E.grad) { E.grad = g.createLinearGradient(G.x, G.y, G.x + G.w, G.y + G.h); E.grad.addColorStop(0, '#4285f4'); E.grad.addColorStop(.5, '#9b72cb'); E.grad.addColorStop(1, '#d96570'); }
+  g.save(); g.strokeStyle = E.grad; g.lineCap = 'round';
+  for (const [lw, al] of [[7, .18], [2.4, 1]]) { g.lineWidth = lw; g.globalAlpha = a * al; for (let side = 0; side < 2; side++) { g.beginPath(); for (let i = 0; i < n; i++) { const p = E.pts[i][side]; i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); } }
+  g.restore();
+  for (let side = 0; side < 2; side++) { const p = E.pts[n - 1][side]; if (rnd() < .6) spark({ x: p[0], y: p[1], vx: (rnd() - .5) * .8, vy: (rnd() - .5) * .8, d: .5, s: 1.3 }); star(p[0], p[1], 5, performance.now() / 300, a); } }
+
+// vad ringen runt kameran visar
+function ringSpec(it) {
+  const now = performance.now();
+  if (it.type === 'musik') { const m = it.m; return { fr: m.dur > 0 ? clamp(mediaPos() / m.dur, 0, 1) : 1, c: gem, amp: .85, dR: beatEnv * 4 }; }
+  if (it.type === 'lampa') return { fr: 1, c: () => [255, 215, 150], amp: .35 + S.lamp.lvl * .13, dR: 0 };
+  const v = liveVals(it.l), col = colOf(it);
+  if (v.k === 'rec') return { fr: 1, c: () => col, amp: .45 + .4 * Math.abs(Math.sin(now / 600)), dR: 0 };
+  return { fr: v.frac ?? 1, c: () => col, amp: .85, dR: 0 };
+}
+const mediaPos = () => { const m = S.media; if (!m) return 0; const p = m.pos + (m.playing ? (Date.now() - (m.sent || at0)) : 0); return m.dur > 0 ? clamp(p, 0, m.dur) : p; };
+
+// ================= VARJE BILDRUTA: ritar bara om när något ändrats =================
+let sleeping = false; function wake() { if (sleeping) { sleeping = false; last = performance.now(); requestAnimationFrame(frame); } }
+setInterval(() => { if (items.length && !S.hide) wake(); }, 1000);
+let anim = null, anim2 = null, last = performance.now(), beatT = 0, beatEnv = 0, headT = 0, lastKey = '', idleCleared = false, flashUntil = 0;
+const txt = new Map();
+function recache() { ['[data-big]', '[data-sm]', '[data-short]', '[data-pos]'].forEach(s => txt.set(s, [...document.querySelectorAll(s)])); fillEl = le.querySelector('[data-fill]'); barEl = le.querySelector('[data-bar]'); barRect = null; }
+function setTxt(sel, v) { (txt.get(sel) || []).forEach(e => { if (e._v !== v) { e._v = v; e.textContent = v; } }); }
+let fillEl = null, barEl = null, barRect = null;
+function frame(now) {
+  const dt = Math.min(.04, (now - last) / 1000); last = now; const T = now / 1000;
+  const it = P();
+  if (S.media && S.media.playing) { beatT += dt; if (beatT > .5) { beatT = 0; beatEnv = 1; } }
+  beatEnv *= Math.pow(.015, dt);
+  let frac = 0;
+  if (it && it.type === 'live') { const v = liveVals(it.l); setTxt('[data-big]', v.big || ''); setTxt('[data-sm]', v.sm || ''); setTxt('[data-short]', v.t || (v.frac != null && v.k !== 'mote' ? Math.round(v.frac * 100) + '%' : (v.k === 'mote' ? v.sm.split(' · ')[0] : ''))); if (v.frac != null) frac = v.frac; }
+  if (it && it.type === 'musik') { setTxt('[data-pos]', dur(mediaPos())); frac = it.m.dur > 0 ? mediaPos() / it.m.dur : 0; }
+  if (fillEl) fillEl.style.transform = `scaleX(${clamp(frac, 0, 1).toFixed(4)})`;
+  const lampOn = S.lamp && S.lamp.on && !S.hide && S.locked; const bo = lampOn ? (S.lamp.lvl / 5 * .9).toFixed(2) : '0'; const beam = $('#beam');
+  if (beam._v !== bo) { beam._v = bo; beam.style.opacity = bo; beam.style.top = CAM.y + 'px'; const sp = 90 + (+bo) * 110; beam.style.clipPath = `polygon(${CAM.x - 8}px 0,${CAM.x + 8}px 0,${CAM.x + sp}px 100%,${CAM.x - sp}px 100%)`; }
+
+  const isSlim = shownG && shownG.slim && shown, flashing = now < flashUntil;
+  const musicLive = shown && it && it.type === 'musik' && it.m.playing && !toast && shownG && !shownG.slim;
+  const ringKey = [mini, items.map(i => i.id).join(), primary, isSlim, shown, toast && toast.key, S.priv.cam, S.priv.mic, S.hide, flashing, ...items.map(t => Math.round(ringSpec(t).fr * 48))].join('|');
+  const busy = PS.length || anim || anim2 || musicLive || (expanded && fillEl && !toast) || beatEnv > .02 || flashing || items.some(i => i.type === 'live' && kindOf(i.l) === 'rec');
+  if (!busy && ringKey === lastKey && idleCleared) { sleeping = true; return; } // står allt still: ingen ritning alls
+  lastKey = ringKey; idleCleared = !busy;
+  g.clearRect(0, 0, W, H);
+  const dotAt = (c, a, R, on, amp, big) => { g.fillStyle = rgba(on ? c : [255, 255, 255], on ? amp : .12); g.beginPath(); g.arc(CAM.x + Math.cos(a) * R, CAM.y + Math.sin(a) * R, on ? (big || 1.5) : 1, 0, 6.283); g.fill(); };
+  if (!S.hide) {
+    if (flashing && S.flash) { const c = hexRgb(S.flash.color); for (let i = 0; i < 48; i++) { const u = i / 48; dotAt(c, -Math.PI / 2 + u * 6.283, 21, u < (S.flash.frac ?? 1), .95); } }
+    else if (mini && items.length) { const N = 54, n = items.length;
+      for (let i = 0; i < N; i++) { const u = i / N, k = Math.floor(u * n), t = items[k], lu = (u * n) - k; if (lu > .86) continue; const R = ringSpec(t);
+        dotAt(R.c(lu), -Math.PI / 2 + u * 6.283, 21 + R.dR, lu / .86 < R.fr, .85, 1.6); } }
+    else if (it && shown && !isSlim) { const R = ringSpec(it); for (let i = 0; i < 48; i++) { const u = i / 48; dotAt(R.c(u), -Math.PI / 2 + u * 6.283, 21 + R.dR, u < R.fr, R.amp); } }
+    // kamera eller mikrofon används
+    const bx = isSlim ? shownG.x + shownG.w + 8 : CAM.x + 32; let o = 0;
+    [['cam', [129, 201, 149]], ['mic', [253, 186, 116]]].forEach(([k, c]) => { if (!S.priv[k]) return; g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(bx + o, CAM.y, 3.2, 0, 6.283); g.fill(); o += 9; });
+  }
+  // remsan i appar: tunn ljuslinje längs underkanten visar förloppet
+  if (isSlim && it && !toast) { const G = shownG, R = ringSpec(it); if (R.fr < 1 || it.type === 'musik') { const x0 = G.x + G.r, x1 = G.x + G.w - G.r, y = G.y + G.h - 2.2;
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0, y - .8, x1 - x0, 1.6); const xe = x0 + (x1 - x0) * R.fr;
+      const lg = g.createLinearGradient(x0, 0, x1, 0); if (it.type === 'musik') { lg.addColorStop(0, '#4285f4'); lg.addColorStop(.5, '#9b72cb'); lg.addColorStop(1, '#d96570'); } else { const c = R.c(0); lg.addColorStop(0, rgba(c, 1)); lg.addColorStop(1, rgba(c, 1)); }
+      g.fillStyle = lg; g.fillRect(x0, y - .8, xe - x0, 1.6); g.fillStyle = rgba(R.c(R.fr), 1); g.beginPath(); g.arc(xe, y, 1.6, 0, 6.283); g.fill(); } }
+  if (musicLive) { const G = shownG, y0 = G.y + G.h + 10; g.save(); g.lineWidth = 1.6;
+    if (!G._wg) { G._wg = g.createLinearGradient(G.x, 0, G.x + G.w, 0); G._wg.addColorStop(0, 'rgba(66,133,244,0)'); G._wg.addColorStop(.3, 'rgba(66,133,244,.7)'); G._wg.addColorStop(.6, 'rgba(155,114,203,.7)'); G._wg.addColorStop(1, 'rgba(217,101,112,0)'); }
+    g.strokeStyle = G._wg;
+    for (let l = 0; l < 3; l++) { g.beginPath(); for (let x = G.x + 10; x <= G.x + G.w - 10; x += 6) { const u = (x - G.x) / G.w, y = y0 + Math.sin(u * 14 + T * (2 + l) + l * 2) * (2 + beatEnv * 7) * Math.sin(u * Math.PI) * (1 - l * .25); x === G.x + 10 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+    g.restore(); }
+  if (expanded && fillEl && barEl && !toast) { headT += dt; if (headT > .09) { headT = 0; if (!barRect) barRect = barEl.getBoundingClientRect(); spark({ x: barRect.left + barRect.width * clamp(frac, 0, 1), y: barRect.top + 3, vx: -.4 - rnd() * .6, vy: (rnd() - .5) * .6, d: .6, s: 1.2, c: gem(frac) }); } }
+  if (anim) { const p = (now - anim.t0) / 1000, G = anim.G;
+    if (anim.k === 'in') { if (p < .3) star(CAM.x, CAM.y + 6 + 20 * ease(p / .3), 10 * ease(p / .25), p * 6, 1); ribbon(G, ease((p - .22) / .55), p < .85 ? 1 : 1 - (p - .85) / .25); if (p > 1.1) anim = null; }
+    else { ribbon(G, 1 - ease(p / .45), 1); if (p > .4) star(CAM.x, CAM.y + 26 * (1 - ease((p - .4) / .35)), 9 * (1 - ease((p - .55) / .3)), p * 6, 1); if (p > .95) anim = null; } }
+  if (anim2) { const p = (now - anim2.t0) / 1000, G = shownG; if (G && shown) { const tx = G.slim ? G.x + 18 : G.x + 30, ty = G.slim ? G.y + G.h / 2 : G.y + 26, q = ease(p / .45); star(CAM.x + (tx - CAM.x) * q, CAM.y + (ty - CAM.y) * q, 9 * (1 - ease((p - .3) / .2)) + .01, p * 8, 1);
+      if (p > .42 && !anim2.b) { anim2.b = 1; for (let i = 0; i < 22; i++) { const a = rnd() * 6.283; spark({ x: tx, y: ty, vx: Math.cos(a) * 2, vy: Math.sin(a) * 1.4, d: .55 }); } } } if (p > .7) anim2 = null; }
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = PS.length - 1; i >= 0; i--) { const s = PS[i]; if (s.delay > 0) { s.delay -= dt; continue; } s.k += dt / s.d; if (s.k >= 1) { PS[i] = PS[PS.length - 1]; PS.pop(); continue; }
+    let x, y; if (s.seek) { const e = ease(s.k), m = Math.sin(s.k * Math.PI) * (s.arc || 0); x = s.x + (s.tx - s.x) * e + m; y = s.y + (s.ty - s.y) * e; } else { s.x += s.vx * dt * 60; s.y += s.vy * dt * 60; s.vx *= .96; s.vy *= .96; x = s.x; y = s.y; }
+    g.globalAlpha = (s.k < .2 ? s.k / .2 : 1 - (s.k - .2) / .8) * .95; g.fillStyle = rgba(s.c, 1);
+    if (s.star) { const z = s.s * 2; g.beginPath(); g.moveTo(x, y - z); g.quadraticCurveTo(x, y, x + z, y); g.quadraticCurveTo(x, y, x, y + z); g.quadraticCurveTo(x, y, x - z, y); g.quadraticCurveTo(x, y, x, y - z); g.fill(); }
+    else g.fillRect(x - s.s, y - s.s, s.s * 2, s.s * 2); }
+  if (PS.length > 400) PS.length = 400;
+  g.restore();
+  requestAnimationFrame(frame);
+}
+size(); layout(); requestAnimationFrame(frame); B.ready();
+})();
+</script>
+</body>
+</html>

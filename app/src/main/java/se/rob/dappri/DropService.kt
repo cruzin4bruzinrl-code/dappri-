@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent
 class DropService : AccessibilityService() {
 
     private var overlay: DropOverlay? = null
+    private var aura: AuraWindow? = null
     private val handler = Handler(Looper.getMainLooper())
 
     private val updateCheck = object : Runnable {
@@ -123,6 +124,7 @@ class DropService : AccessibilityService() {
         val km = getSystemService(KeyguardManager::class.java)
         val l = km.isKeyguardLocked
         overlay?.setLocked(l)
+        aura?.setLocked(l)
         handler.removeCallbacks(lockPoll)
         val on = getSystemService(android.os.PowerManager::class.java).isInteractive
         if (l && on) handler.postDelayed(lockPoll, 700)
@@ -145,6 +147,7 @@ class DropService : AccessibilityService() {
         } catch (e: Throwable) {
             Hub.err("start", e)
         }
+        try { aura = AuraWindow(this, wm).also { it.attach() } } catch (e: Throwable) { Hub.err("aura", e) }
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
@@ -193,12 +196,14 @@ class DropService : AccessibilityService() {
         val full = sawStatusBar && !sb && !locked
         Hub.env = "panel=$shade helskärm=$full tangentbord=$ime | $names"
         ov.setEnv(shade, full, ime)
+        aura?.setEnv(shade, full)
     }
     override fun onInterrupt() {}
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         overlay?.onConfig()
+        aura?.onConfig()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -208,6 +213,8 @@ class DropService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         overlay?.detach()
         overlay = null
+        aura?.detach()
+        aura = null
         return super.onUnbind(intent)
     }
 
@@ -215,6 +222,8 @@ class DropService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         overlay?.detach()
         overlay = null
+        aura?.detach()
+        aura = null
         super.onDestroy()
     }
 }

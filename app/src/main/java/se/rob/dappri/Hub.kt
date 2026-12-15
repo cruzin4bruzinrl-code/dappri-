@@ -210,6 +210,9 @@ object Hub {
     }
     var style = "ink"
 
+    /** Felsökning: de senaste pågående notiserna och hur dappri tolkade dem. */
+    val ongoingDbg = LinkedHashMap<String, String>()
+
     /** Aura: ringen runt kameran lyser kort i en färg (grön betalning, rött lågt batteri). */
     var flashColor = 0; var flashFrac = 1f; var flashUntil = 0L
     fun flash(color: Int, frac: Float, ms: Long) { flashColor = color; flashFrac = frac; flashUntil = SystemClock.uptimeMillis() + ms; changed() }

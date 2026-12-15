@@ -409,7 +409,9 @@ class MainActivity : Activity() {
             appendLine("miljö     ${Hub.env}")
             appendLine("fel       ${Hub.lastError ?: "-"}")
             appendLine("glas      ${if (Hub.blurOk) "android" else if (Hub.semOk) "samsung" else "av"} · ${Hub.frostInfo}")
-            append("krasch    ${crash ?: "-"}")
+            appendLine("krasch    ${crash ?: "-"}")
+            appendLine("pågående notiser (senaste):")
+            if (Hub.ongoingDbg.isEmpty()) append("  inga") else append(Hub.ongoingDbg.values.reversed().joinToString("\n") { "  $it" })
         }
     }
 

@@ -19,6 +19,8 @@ class ActivityListener : NotificationListenerService() {
 
     companion object {
         /** Skärminspelning: blir en pågående aktivitet i Aura, aldrig en notis. */
+        /** Klockappar: timer, tidtagarur och alarm räknas alltid som pågående. */
+        val CLOCKS = setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock", "com.android.deskclock")
         val RECORDERS = setOf("com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
         private val PAY_WORD = Regex("(?i)(köp|betal|kortköp|swish|purchase|payment|paid|transaktion)")
         private val PAY_SUM = Regex("(?i)\\d+([.,]\\d{1,2})?\\s?(kr|sek)\\b")
@@ -231,10 +233,21 @@ class ActivityListener : NotificationListenerService() {
             Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_STOPWATCH,
             Notification.CATEGORY_ALARM, Notification.CATEGORY_CALL, Notification.CATEGORY_PROGRESS,
         )
-        val live = sbn.isOngoing && (chrono || cat in liveCats || pMax > 0)
+        // Android 16: "Live Updates" (befordrade pågående notiser) – flaggan och önskemålet i extras
+        val promoted = (n.flags and 0x00040000) != 0 || ex.getBoolean("android.requestPromotedOngoing", false)
+        val live = sbn.isOngoing && (chrono || cat in liveCats || pMax > 0 || pkg in CLOCKS || promoted)
+        if (sbn.isOngoing) {
+            Hub.ongoingDbg.remove(sbn.key)
+            Hub.ongoingDbg[sbn.key] = "${pkg.substringAfterLast('.')} kat=${cat ?: "-"} kronometer=$chrono${if (countDown) "↓" else ""} förlopp=$pVal/$pMax när=${(n.`when` - System.currentTimeMillis()) / 1000}s flaggor=${Integer.toHexString(n.flags)} live=$live \"${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}\""
+            while (Hub.ongoingDbg.size > 8) Hub.ongoingDbg.remove(Hub.ongoingDbg.keys.first())
+        }
         if (!live) { Hub.lives.remove(sbn.key); return }
 
+        val tt = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}".lowercase()
         val label = when {
+            pkg in CLOCKS && (tt.contains("tidtag") || tt.contains("stopwatch") || tt.contains("varv")) -> "Tidtagarur"
+            pkg in CLOCKS && tt.contains("timer") -> "Timer"
+            pkg in CLOCKS && (tt.contains("alarm") || tt.contains("larm")) -> "Alarm"
             cat == Notification.CATEGORY_ALARM -> "Alarm"
             cat == Notification.CATEGORY_STOPWATCH -> "Tidtagarur"
             cat == Notification.CATEGORY_CALL -> "Samtal"

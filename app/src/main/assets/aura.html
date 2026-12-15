@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:dark;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.32,1.25,.45,1)}
+:root{color-scheme:dark;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.22,1.12,.36,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 "Google Sans",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0}
 /* glaset: mörkt tonat glas med ljus kant, läsbart ovanpå allt */
-.gl{position:fixed;background:linear-gradient(170deg,rgba(74,80,100,.86),rgba(26,29,40,.9));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12)}
+.gl{position:fixed;background:linear-gradient(170deg,rgba(62,67,86,.97),rgba(22,25,35,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12)}
 #neck{z-index:4;left:0;top:0;width:92px;transition:opacity .35s,transform .45s var(--spr);transform-origin:50% 18px;box-shadow:none}
-#card{z-index:5;left:0;top:0;border-radius:26px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12),0 14px 34px rgba(0,0,0,.4);
-  transition:left .55s var(--spr),top .55s var(--spr),width .55s var(--spr),height .55s var(--spr),border-radius .5s,opacity .35s,transform .45s var(--spr);touch-action:none;contain:layout paint}
+#card{z-index:5;left:0;top:0;border-radius:26px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.12),0 8px 22px rgba(0,0,0,.32);
+  transition:left .5s var(--spr),top .5s var(--spr),width .5s var(--spr),height .5s var(--spr),border-radius .45s,opacity .3s,transform .4s var(--spr);touch-action:none;contain:layout paint;will-change:width,height,left,top}
+.layer.in{animation:lin .42s cubic-bezier(.2,.8,.2,1) backwards}@keyframes lin{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
 #card::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(160,190,255,.28) 48%,rgba(255,255,255,.4) 50%,rgba(240,150,190,.28) 52%,transparent 58%);transform:translateX(-110%);pointer-events:none}
 #card.shine::after{animation:shine 1s cubic-bezier(.3,.6,.4,1)}
 @keyframes shine{to{transform:translateX(110%)}}
@@ -60,6 +61,15 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 .lstep button{flex:1;height:44px;border-radius:14px;background:rgba(255,255,255,.08);font:600 14px "Google Sans",Roboto,sans-serif;color:rgba(255,255,255,.7);transition:background .3s,color .3s}
 .lstep button.on{background:rgba(255,214,150,.26);color:#fff4dc}
 .lhint{position:absolute;left:0;right:0;top:62px;text-align:center;font:500 12.5px "Google Sans",Roboto,sans-serif;color:rgba(255,236,200,.75)}
+.lampx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+.lampx .orb{position:relative;width:124px;height:124px;display:grid;place-items:center}
+.lampx .halo{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.55),rgba(255,190,110,.16) 40%,rgba(255,190,110,0) 68%);transition:transform .35s var(--spr),opacity .35s;pointer-events:none}
+.lampx .bulb{position:relative;width:78px;height:78px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 42% 36%,#fffaf0,#ffe1a8 45%,#f3b45f);box-shadow:inset 0 -6px 12px rgba(180,110,30,.35);transition:filter .35s}
+.lampx .bulb svg{width:30px;height:30px}
+.lampx .arc{position:absolute;left:50%;top:50%;width:124px;height:124px;margin:-62px 0 0 -62px;pointer-events:none}
+.lampx .lv{position:relative;margin-top:22px;font:600 15px "Google Sans",Roboto,sans-serif;color:#fff2da;letter-spacing:.02em}
+.lampx .hint{position:relative;margin-top:3px;font:500 12px "Google Sans",Roboto,sans-serif;color:rgba(255,236,200,.6)}
+#lampwash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .45s;background:radial-gradient(140% 70% at 50% 0%,rgba(255,214,150,.42),rgba(255,190,110,.12) 45%,rgba(10,8,4,.5) 100%)}
 .bub{position:fixed;z-index:5;left:0;top:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;transition:transform .5s var(--spr),opacity .3s}
 .bub .ic,.bub img{width:17px;height:17px}
 .eqm{display:inline-flex;gap:2px;align-items:flex-end;height:12px}.eqm i{width:2.5px;background:#c9b6ff;border-radius:1px;animation:eqm .5s ease-in-out infinite alternate}.eqm i:nth-child(2){animation-delay:-.2s}.eqm i:nth-child(3){animation-delay:-.35s}
@@ -67,12 +77,14 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 @keyframes eqm{from{height:3px}to{height:12px}}
 .recd{width:10px;height:10px;border-radius:50%;background:#f28b82;animation:rp 1.2s ease-in-out infinite}
 @keyframes rp{50%{opacity:.35}}
+.pop{animation:pop .5s var(--spr)}@keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
 .wig{animation:wig .6s ease-in-out 2}@keyframes wig{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#card,#neck,.bub{transition:opacity .2s!important}}
 </style>
 </head>
 <body>
+<div id="lampwash"></div>
 <div id="neck" class="gl" style="opacity:0"></div>
 <div id="card" class="gl" style="opacity:0"><div class="layer c" id="lc"></div><div class="layer e" id="le"></div></div>
 <div id="bubs"></div>
@@ -107,6 +119,14 @@ const IC = {
   rec: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f28b82"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="#f28b82" stroke-width="1.6" opacity=".6"/></svg>',
   plug: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg>',
   dot: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#fff"/></svg>'
+};
+const TI = {
+  plug: [IC.plug, 'rgba(255,255,255,.12)'], bolt: [IC.bolt, 'rgba(122,240,184,.2)'], check: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#7af0b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', 'rgba(122,240,184,.2)'],
+  batt: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3"/><rect x="5.5" y="9.5" width="3" height="5" rx="1" fill="#f28b82" stroke="none"/></svg>', 'rgba(242,139,130,.2)'],
+  mute: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffb4a8" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/></svg>', 'rgba(255,180,168,.18)'],
+  vib: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/></svg>', 'rgba(255,255,255,.12)'],
+  bell: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>', 'rgba(255,255,255,.12)'],
+  buds: ['<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 4a3.5 3.5 0 0 0-3.5 3.5V11a3 3 0 0 0 6 0V8M7 4a3 3 0 0 1 3 3v8M17 4a3.5 3.5 0 0 1 3.5 3.5V11a3 3 0 0 1-6 0V8M17 4a3 3 0 0 0-3 3v8"/></svg>', 'rgba(138,180,248,.2)']
 };
 const small = s => s.replace('class="ic"', 'class="ic" style="width:12px;height:12px"');
 
@@ -155,6 +175,7 @@ window.AURA = {
 };
 function apply(s) {
   const was = S; S = s; CAM = s.cam || CAM; SB = s.sb || SB;
+  if (expanded && (was.fg !== s.fg || was.lock !== s.lock)) expanded = false;
   if (s.cam && (!was.cam || was.cam.x !== s.cam.x || was.cam.y !== s.cam.y || was.sb !== s.sb)) size();
   const next = [];
   if (s.lamp && s.lamp.on) next.push({ id: 'lampa', type: 'lampa' });
@@ -167,7 +188,7 @@ function apply(s) {
   if (added.length) { primary = added[added.length - 1]; mini = false; }
   if (!items.find(i => i.id === primary)) primary = items.length ? items[0].id : null;
   if (!primary) { expanded = false; mini = false; }
-  if (s.toast && (!was.toast || was.toast.key !== s.toast.key)) showToast(s.toast);
+  if (s.toast && s.toast.key !== lastToastKey) { lastToastKey = s.toast.key; showToast(s.toast); }
   if (s.flash && (!was.flash || was.flash.at !== s.flash.at)) flashUntil = performance.now() + s.flash.ms;
   const wasShown = shown;
   layout();
@@ -186,17 +207,18 @@ function full(it) {
   if (it.type === 'musik') { const m = it.m; return `<div class="row"><div class="art" style="width:52px;height:52px;border-radius:12px;${m.art ? `background-image:url(${m.art})` : ''}"></div><div class="mtxt"><b>${esc(m.title)}</b><span>${esc(m.artist)}</span></div>
     <button class="cbt" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cbt pri" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pauseD : IC.playD}</button><button class="cbt" data-c="mn" aria-label="Nästa">${IC.next}</button></div>
     <div class="bar" data-bar style="margin-top:14px"><i data-fill></i></div><div class="times"><span data-pos></span><span>${m.dur > 0 ? dur(m.dur) : ''}</span></div>`; }
-  if (it.type === 'lampa') { const l = S.lamp.lvl; return `<i class="beam" data-beam style="${beamCss(l)}"></i><div class="row" style="position:relative"><span class="lab"><b>Ficklampa</b> · <span data-lvl>Nivå ${l} av 5</span></span><span class="sp"></span><button class="tb warm" data-c="lo">${IC.power}Släck</button></div>
-    <div class="lhint">Dra i sidled i ljuset · släng uppåt för att släcka</div>
-    <div class="lstep" data-trk>${[1, 2, 3, 4, 5].map(i => `<button data-lv="${i}" class="${i <= l ? 'on' : ''}" aria-label="Nivå ${i}">${i}</button>`).join('')}</div>`; }
+  if (it.type === 'lampa') { const l = S.lamp.lvl; return `<div class="lampx" data-lampx><div class="orb"><i class="halo" data-halo></i>
+    <svg class="arc" viewBox="0 0 124 124" data-arc>${[0, 1, 2, 3, 4].map(i => { const a0 = -90 + i * 72 + 6, a1 = a0 + 60, r = 56, p = a => [62 + r * Math.cos(a * Math.PI / 180), 62 + r * Math.sin(a * Math.PI / 180)], [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke-width="5" stroke-linecap="round" data-seg="${i + 1}"/>`; }).join('')}</svg>
+    <button class="bulb" data-c="lo" aria-label="Släck lampan">${IC.power.replace('#ffd79a', '#8a5a1c')}</button></div>
+    <div class="lv" data-lvl>Nivå ${l} av 5</div><div class="hint">Dra upp eller ner för styrka · tryck för att släcka</div></div>`; }
   const L = it.l, v = liveVals(L), c = colOf(it);
   const acts = (L.acts || []).slice(0, 3).map((a, i) => `<button class="tb ${i === 0 ? 'pri' : ''}" data-c="a${i}">${esc(a)}</button>`).join('');
   return `<div class="row"><div class="ci" style="width:28px;height:28px;background:${rgba(c, .2)}">${iconOf(it)}</div><span class="lab"><b>${esc(L.label)}</b>${L.app && L.app !== L.label ? ' · ' + esc(L.app) : ''}</span></div>
     <div class="big" data-big style="${v.k === 'nav' || v.k === 'mote' || (!v.t && L.max <= 0) ? 'font-size:24px;margin-top:10px' : ''}"></div><div class="sub" data-sm></div>
     ${v.frac != null && v.k !== 'timer' ? `<div class="bar" data-bar><i data-fill style="${v.k === 'ladd' ? 'background:linear-gradient(90deg,#1f9e6e,#7af0b8)' : ''}"></i></div>` : ''}
-    <div class="btns">${acts}<button class="tb" data-c="open">Öppna</button></div>`;
+    ${acts || L.open ? `<div class="btns">${acts}${L.open ? '<button class="tb" data-c="open">Öppna</button>' : ''}</div>` : ''}`;
 }
-const EH = it => it.type === 'musik' ? 132 : it.type === 'lampa' ? 156 : (liveVals(it.l).frac != null && kindOf(it.l) !== 'timer' ? 184 : 168);
+const EH = it => { if (it.type === 'musik') return 132; if (it.type === 'lampa') return 230; const L = it.l, btn = (L.acts && L.acts.length) || L.open; return (liveVals(L).frac != null && kindOf(L) !== 'timer' ? 130 : 114) + (btn ? 54 : 0); };
 function slim(it) {
   const others = items.filter(k => k.id !== it.id).slice(0, 3).map(k => small(iconOf(k))).join('');
   let L;
@@ -242,8 +264,8 @@ function layout() {
   const key = JSON.stringify([toast && toast.key, G && G.slim, expanded, it && it.id, it && it.type === 'musik' ? [it.m.title, it.m.artist, it.m.playing, !!it.m.art] : it && it.type === 'lampa' ? S.lamp.lvl : it && [it.l.title, it.l.label, (it.l.acts || []).join()], items.map(i => i.id).join()]);
   if (key !== contentKey) {
     contentKey = key;
-    if (toast) { lc.className = 'layer c'; lc.innerHTML = `<div class="ci wig">${toast.icon === 'plug' ? IC.plug : IC.bolt}</div><div class="cm"><b>${esc(toast.title)}</b><span>${esc(toast.sub)}</span></div>`; }
-    else if (it) { lc.className = 'layer ' + (G && G.slim ? 's' : 'c'); lc.innerHTML = G && G.slim ? slim(it) : comp(it); le.innerHTML = full(it); }
+    if (toast) { const ti = TI[toast.icon] || TI.bell; lc.className = 'layer c in'; le.className = 'layer e'; lc.innerHTML = `<div class="ci ${toast.icon === 'check' ? 'pop' : 'wig'}" style="background:${ti[1]}">${ti[0]}</div><div class="cm"><b>${esc(toast.title)}</b><span>${esc(toast.sub)}</span></div>`; }
+    else if (it) { lc.className = 'layer ' + (G && G.slim ? 's' : 'c') + (expanded ? '' : ' in'); lc.innerHTML = G && G.slim ? slim(it) : comp(it); le.className = 'layer e' + (expanded ? ' in' : ''); le.innerHTML = full(it); if (it.type === 'lampa') beamLvl(S.lamp.lvl); }
     recache(); bindTrack();
   }
   if (G) lc.style.width = G.w + 'px';
@@ -252,7 +274,7 @@ function layout() {
   lc.style.opacity = !expanded || toast ? 1 : 0; le.style.opacity = expanded && !toast ? 1 : 0;
   lc.style.pointerEvents = lc.style.opacity === '1' ? 'auto' : 'none'; le.style.pointerEvents = le.style.opacity === '1' ? 'auto' : 'none';
   // bubblorna: det som också är igång (inte i appar, där räcker remsan)
-  let others = !G || G.slim || mini ? [] : items.filter(t => t.id !== primary);
+  let others = !G || G.slim || mini || (expanded && !S.lock) ? [] : items.filter(t => t.id !== primary);
   const cap = expanded || toast ? 6 : 3; if (others.length > cap) others = others.slice(0, cap);
   for (const k in bubs) if (!others.find(o => o.id === k)) { const b = bubs[k]; b.style.opacity = 0; setTimeout(() => b.remove(), 300); delete bubs[k]; }
   const n = others.length;
@@ -277,12 +299,15 @@ function reportHit(G) {
 function shineCard() { card.classList.remove('shine'); void card.offsetWidth; card.classList.add('shine'); }
 function switchTo(id) { if (id === primary) return; const b = bubs[id] && bubs[id]._p; primary = id; mini = false; if (b && shownG) bridge(b, { x: shownG.x + 30, y: shownG.y + 26 }); shineCard(); layout(); }
 function setExpRaw() {}
-function setExp(v) { if (!primary || mini || toast) v = false; if (v === expanded) return; expanded = v; layout(); }
-let toastH = 0;
+let idleT = 0;
+function poke() { clearTimeout(idleT); if (expanded) idleT = setTimeout(() => setExp(false), 8000); } // utfällt fälls ihop av sig självt efter en stund utan tryck
+function setExp(v) { if (!primary || mini || toast) v = false; if (v === expanded) return; expanded = v; layout(); poke(); }
+let toastH = 0, lastToastKey = '';
 function showToast(t) { clearTimeout(toastH); toast = t; anim2 = { t0: performance.now() }; layout(); toastH = setTimeout(() => { toast = null; layout(); }, 2600); }
 
 // ================= TRYCK =================
-document.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; e.stopPropagation(); cmd(b.dataset.c, b); });
+let adjAt = 0;
+document.addEventListener('click', e => { poke(); const b = e.target.closest('[data-c]'); if (!b || performance.now() - adjAt < 400) return; e.stopPropagation(); cmd(b.dataset.c, b); });
 function cmd(c, el) {
   const it = P(); if (!it) return;
   if (c === 'mm') B.act(S.media && S.media.playing ? 'pause' : 'play', '', 0);
@@ -296,7 +321,10 @@ function cmd(c, el) {
 function setLvl(n, src) { n = clamp(n, 1, 5); if (!S.lamp || n === S.lamp.lvl) return; const up = n > S.lamp.lvl; S.lamp.lvl = n; beamLvl(n); B.lamp(n); }
 // ljuskäglan: smal och svag på nivå 1, bred och stark på nivå 5 – den kommer ur kameran
 function beamCss(l) { const w = 10 + l * 9; return `clip-path:polygon(${50 - 4}% 0,${50 + 4}% 0,${50 + w}% 100%,${50 - w}% 100%);opacity:${(.35 + l * .13).toFixed(2)}`; }
-function beamLvl(l) { const b = le.querySelector('[data-beam]'); if (b) b.style.cssText = beamCss(l); const t = le.querySelector('[data-lvl]'); if (t) t.textContent = `Nivå ${l} av 5`;
+function beamLvl(l) { const h = le.querySelector('[data-halo]'); if (h) { h.style.transform = `scale(${(.45 + l * .13).toFixed(2)})`; h.style.opacity = (.35 + l * .13).toFixed(2); }
+  le.querySelectorAll('[data-seg]').forEach(p => { const on = +p.dataset.seg <= l; p.setAttribute('stroke', on ? '#ffd79a' : 'rgba(255,255,255,.16)'); });
+  const bu = le.querySelector('.bulb'); if (bu) bu.style.filter = `brightness(${(.75 + l * .07).toFixed(2)})`;
+  const t = le.querySelector('[data-lvl]'); if (t) t.textContent = `Nivå ${l} av 5`;
   le.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', +x.dataset.lv <= l)); const s = lc.querySelector('[data-lvs]'); if (s) s.textContent = `Nivå ${l} av 5`; }
 function bindTrack() {
   const st = le.querySelector('.lstep');
@@ -308,12 +336,16 @@ function bindTrack() {
   tr.addEventListener('pointerup', () => tr._d = 0);
 }
 let drag = null;
-card.addEventListener('pointerdown', e => { if (e.target.closest('[data-c],[data-lv],.trk')) return; drag = { x: e.clientX, y: e.clientY, m: 0, lv0: S.lamp ? S.lamp.lvl : 3 }; try { card.setPointerCapture(e.pointerId); } catch {} });
+card.addEventListener('pointerdown', e => { poke(); if (e.target.closest('[data-c],[data-lv],.trk') && !e.target.closest('.bulb')) return; drag = { x: e.clientX, y: e.clientY, m: 0, t: performance.now(), lv0: S.lamp ? S.lamp.lvl : 3 }; try { card.setPointerCapture(e.pointerId); } catch {} });
 card.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
-  if (primary === 'lampa' && !toast && Math.abs(dx) > Math.abs(dy) && drag.m > 10) { drag.adj = 1; setLvl(drag.lv0 + Math.round(dx / 34)); } });
+  if (primary === 'lampa' && !toast && drag.m > 10) {
+    if (expanded && Math.abs(dy) > Math.abs(dx)) { drag.adj = 1; adjAt = performance.now(); setLvl(drag.lv0 - Math.round(dy / 28)); }
+    else if (!expanded && Math.abs(dx) > Math.abs(dy)) { drag.adj = 1; setLvl(drag.lv0 + Math.round(dx / 34)); }
+  } });
 card.addEventListener('pointerup', e => { const D = drag; drag = null; if (!D || toast) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
-  if (D.m < 10) { setExp(!expanded); return; }
-  if (dy < -24 && Math.abs(dy) > Math.abs(dx)) { if (primary === 'lampa') { const b = le.querySelector('[data-beam]'); if (b) b.style.clipPath = 'polygon(50% 0,50% 0,50% 0,50% 0)'; B.lamp(0); } else if (expanded) setExp(false); else if (!shownG?.slim) { mini = true; layout(); } return; }
+  if (D.m < 8 && performance.now() - D.t < 400) { setExp(!expanded); return; }
+  if (D.adj) return;
+  if (dy < -24 && Math.abs(dy) > Math.abs(dx)) { if (primary === 'lampa' && !expanded) B.lamp(0); else if (expanded) setExp(false); else if (!shownG?.slim) { mini = true; layout(); } return; }
   if (!D.adj && Math.abs(dx) > 40 && items.length > 1 && !expanded) { const i = items.findIndex(t => t.id === primary); switchTo(items[(i + (dx < 0 ? 1 : items.length - 1)) % items.length].id); } });
 card.addEventListener('pointercancel', () => drag = null);
 document.addEventListener('pointerdown', e => {
@@ -353,7 +385,8 @@ function ribbon(G, f, a) {
 // vad ringen runt kameran visar
 function ringSpec(it) {
   const now = performance.now();
-  if (it.type === 'musik' || it.type === 'lampa') return null; // musik har sin tidslinje i kortet, lampan sitt eget ljus
+  if (it.type === 'musik') return { fr: 1, c: gem, amp: .85, dR: beatEnv * 4 };
+  if (it.type === 'lampa') return null;
   if (it.l && kindOf(it.l) === 'nav') return null;
   const v = liveVals(it.l), col = colOf(it);
   if (v.k === 'rec') return { fr: 1, c: () => col, amp: .45 + .4 * Math.abs(Math.sin(now / 600)), dR: 0 };
@@ -379,12 +412,13 @@ function frame(now) {
   if (it && it.type === 'live') { const v = liveVals(it.l); setTxt('[data-big]', v.big || ''); setTxt('[data-sm]', v.sm || ''); setTxt('[data-short]', v.t || (v.frac != null && v.k !== 'mote' ? Math.round(v.frac * 100) + '%' : (v.k === 'mote' ? v.sm.split(' · ')[0] : ''))); if (v.frac != null) frac = v.frac; }
   if (it && it.type === 'musik') { setTxt('[data-pos]', dur(mediaPos())); frac = it.m.dur > 0 ? mediaPos() / it.m.dur : 0; }
   if (fillEl) fillEl.style.transform = `scaleX(${clamp(frac, 0, 1).toFixed(4)})`;
-  // (ingen ljuskägla över hela skärmen – ljuset visas i lampans eget kort)
+  const wash = $('#lampwash'), wv = expanded && it && it.type === 'lampa' && !S.hide ? (.35 + S.lamp.lvl * .13).toFixed(2) : '0'; if (wash._v !== wv) { wash._v = wv; wash.style.opacity = wv; }
 
   const isSlim = shownG && shownG.slim && shown, flashing = now < flashUntil;
+  const musicLive = shown && it && it.type === 'musik' && it.m.playing && !toast && shownG && !shownG.slim && !expanded;
 
   const ringKey = [mini, items.map(i => i.id).join(), primary, isSlim, shown, toast && toast.key, S.priv.cam, S.priv.mic, S.hide, flashing, ...items.map(t => { const r = ringSpec(t); return r ? Math.round(r.fr * 48) : -1; })].join('|');
-  const busy = PS.length || anim || anim2 || beatEnv > .02 || flashing || items.some(i => i.type === 'live' && kindOf(i.l) === 'rec');
+  const busy = PS.length || anim || anim2 || beatEnv > .02 || musicLive || flashing || items.some(i => i.type === 'live' && kindOf(i.l) === 'rec');
   if (!busy && ringKey === lastKey && idleCleared) { sleeping = true; return; } // står allt still: ingen ritning alls
   lastKey = ringKey; idleCleared = !busy;
   g.clearRect(0, 0, W, H);
@@ -399,6 +433,11 @@ function frame(now) {
     const bx = isSlim ? shownG.x + shownG.w + 8 : CAM.x + 32; let o = 0;
     [['cam', [129, 201, 149]], ['mic', [253, 186, 116]]].forEach(([k, c]) => { if (!S.priv[k]) return; g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(bx + o, CAM.y, 3.2, 0, 6.283); g.fill(); o += 9; });
   }
+  if (musicLive) { const G = shownG, y0 = G.y + G.h + 10; g.save(); g.lineWidth = 1.6;
+    if (!G._wg) { G._wg = g.createLinearGradient(G.x, 0, G.x + G.w, 0); G._wg.addColorStop(0, 'rgba(66,133,244,0)'); G._wg.addColorStop(.3, 'rgba(66,133,244,.7)'); G._wg.addColorStop(.6, 'rgba(155,114,203,.7)'); G._wg.addColorStop(1, 'rgba(217,101,112,0)'); }
+    g.strokeStyle = G._wg;
+    for (let l = 0; l < 3; l++) { g.beginPath(); for (let x = G.x + 10; x <= G.x + G.w - 10; x += 6) { const u = (x - G.x) / G.w, y = y0 + Math.sin(u * 14 + T * (2 + l) + l * 2) * (2 + beatEnv * 7) * Math.sin(u * Math.PI) * (1 - l * .25); x === G.x + 10 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+    g.restore(); }
   if (anim) { const p = (now - anim.t0) / 1000, G = anim.G;
     if (anim.k === 'in') { if (p < .3) star(CAM.x, CAM.y + 6 + 20 * ease(p / .3), 10 * ease(p / .25), p * 6, 1); ribbon(G, ease((p - .22) / .55), p < .85 ? 1 : 1 - (p - .85) / .25); if (p > 1.1) anim = null; }
     else { ribbon(G, 1 - ease(p / .45), 1); if (p > .4) star(CAM.x, CAM.y + 26 * (1 - ease((p - .4) / .35)), 9 * (1 - ease((p - .55) / .3)), p * 6, 1); if (p > .95) anim = null; } }

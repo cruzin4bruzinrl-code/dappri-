@@ -203,7 +203,10 @@ class ActivityListener : NotificationListenerService() {
         if (!Hub.cfg.pay || sbn.isOngoing || sbn.packageName == packageName) return
         val ex = sbn.notification.extras
         val s = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}"
-        if (PAY_WORD.containsMatchIn(s) && PAY_SUM.containsMatchIn(s)) Hub.flash(0xFF7AF0B8.toInt(), 1f, 3500)
+        if (PAY_WORD.containsMatchIn(s) && PAY_SUM.containsMatchIn(s)) {
+            Hub.flash(0xFF7AF0B8.toInt(), 1f, 3500)
+            Hub.toast(PAY_SUM.find(s)?.value?.let { "Betalt $it" } ?: "Betalning", appLabel(sbn.packageName), "check")
+        }
     }
 
     private fun consider(sbn: StatusBarNotification) {

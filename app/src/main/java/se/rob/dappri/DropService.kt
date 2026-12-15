@@ -52,7 +52,7 @@ class DropService : AccessibilityService() {
     }
 
     private fun onBattery(i: Intent) {
-        if (i.action == Intent.ACTION_BATTERY_LOW) { Hub.flash(0xFFF28B82.toInt(), 0.15f, 4500); return }
+        if (i.action == Intent.ACTION_BATTERY_LOW) { Hub.flash(0xFFF28B82.toInt(), 0.15f, 4500); Hub.toast("Lågt batteri", "Sätt i laddaren snart", "batt"); return }
         val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
         val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val pct = if (level >= 0) level * 100 / scale else return
@@ -68,10 +68,9 @@ class DropService : AccessibilityService() {
             }
         } else if (Hub.lives.remove(key) != null) Hub.changed()
         if (wasPlugged == true && !plugged && Hub.cfg.charge) {
-            Hub.pushPeek(PeekInfo("dappri-ur", "dappri", "Laddare urkopplad", "$pct % kvar", null, true, 0xFF7AF0B8.toInt(),
-                null, false, null, null, app = "dappri"))
-            Hub.changed()
+            Hub.toast("Laddare urkopplad", "$pct % kvar", "plug")
         }
+        if (wasPlugged == false && plugged && Hub.cfg.charge) Hub.toast("Laddar", "$pct %", "bolt")
         wasPlugged = plugged
     }
 

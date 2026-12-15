@@ -218,6 +218,13 @@ object Hub {
     fun flash(color: Int, frac: Float, ms: Long) { flashColor = color; flashFrac = frac; flashUntil = SystemClock.uptimeMillis() + ms; changed() }
     fun flashing() = SystemClock.uptimeMillis() < flashUntil
 
+    /** Korta besked: visas en stund i dappri och försvinner sedan av sig själva. */
+    var toastKey = ""; var toastTitle = ""; var toastSub = ""; var toastIcon = ""; var toastAt = 0L
+    fun toast(title: String, sub: String, icon: String) {
+        toastAt = SystemClock.uptimeMillis(); toastKey = "t$toastAt"; toastTitle = title; toastSub = sub; toastIcon = icon; changed()
+    }
+    fun toastLive() = toastKey.isNotEmpty() && SystemClock.uptimeMillis() - toastAt < 3000
+
     /** Kamera eller mikrofon används just nu (av någon app). */
     var camInUse = false; var micInUse = false
     var theme = "liquid"

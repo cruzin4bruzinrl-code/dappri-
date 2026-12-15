@@ -86,7 +86,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             wm.addView(this, params)
             attached = true
         } catch (e: Throwable) { Hub.err("aura-fönster", e); return }
-        web.loadUrl("file:///android_asset/aura.html")
+        web.loadUrl("file:///android_asset/tumhjul.html")
         Hub.listen(onHub)
         try {
             cam.registerTorchCallback(torchCb, handler)
@@ -321,7 +321,8 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             o.put("priv", JSONObject().put("cam", Hub.cfg.priv && Hub.camInUse && !torchOn).put("mic", Hub.cfg.priv && Hub.micInUse))
             if (Hub.flashing()) o.put("flash", JSONObject().put("color", Hub.flashColor and 0xFFFFFF).put("frac", Hub.flashFrac)
                 .put("ms", Hub.flashUntil - SystemClock.uptimeMillis()).put("at", Hub.flashUntil))
-            if (Hub.toastLive()) o.put("toast", JSONObject().put("key", Hub.toastKey).put("title", Hub.toastTitle).put("sub", Hub.toastSub).put("icon", Hub.toastIcon))
+            if (Hub.toastLive()) o.put("toast", JSONObject().put("key", Hub.toastKey).put("title", Hub.toastTitle).put("sub", Hub.toastSub).put("icon", Hub.toastIcon)
+                .put("img", Hub.toastImg).put("tap", Hub.toastUri != null).put("ms", Hub.toastMs - (SystemClock.uptimeMillis() - Hub.toastAt)))
             val s = JSONObject.quote(o.toString())
             web.evaluateJavascript("AURA.set($s)", null)
         } catch (e: Throwable) { Hub.err("aura", e) }
@@ -397,6 +398,14 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                     "pause" -> if (tc == null) Hub.toggleDemoPlay() else tc.pause()
                     "next" -> tc?.skipToNext()
                     "prev" -> tc?.skipToPrevious()
+                    "seek" -> tc?.seekTo(i.toLong())
+                    "toast" -> Hub.toastUri?.let { u ->
+                        val it2 = if (i == 1) android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType(Hub.toastMime.ifEmpty { "image/*" })
+                            .putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), null)
+                        else android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, Hub.toastMime.ifEmpty { "image/*" }).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        try { ctx.startActivity(it2.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Hub.err("visa", e) }
+                        Hub.toastAt = 0L; Hub.changed()
+                    }
                     "action" -> Hub.currentLives().firstOrNull { it.key == key }?.actions?.filter { !it.input && it.title.isNotBlank() }?.getOrNull(i)?.let { sendPi(it.pi) }
                     "open" -> {
                         if (key == "media") sendPi(m?.controller?.sessionActivity)

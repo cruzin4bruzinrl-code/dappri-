@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.2,1.12,.32,1);--out:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 "Google Sans",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0}
+#card{position:fixed;z-index:5;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;touch-action:none;contain:layout paint style;
+  background:linear-gradient(172deg,rgba(64,69,88,.97),rgba(22,25,35,.985));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.11),0 10px 26px rgba(0,0,0,.34);
+  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out),opacity .22s,transform .4s var(--spr)}
+#card.nt{transition:none}
+.L{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .22s}
+#card[data-m=strip] #strip,#card[data-m=slim] #slim,#card[data-m=exp] #exp,#card[data-m=toast] #tst,#card[data-m=dial] #dial{opacity:1;pointer-events:auto;transition:opacity .3s .08s}
+/* hjulet */
+#strip{height:58px;-webkit-mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
+#row{position:absolute;left:0;top:0;height:58px;will-change:transform}
+.slot{position:absolute;top:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 9px 0 10px;will-change:transform,opacity;transform-origin:50% 50%}
+.slot .sbar{position:absolute;left:20px;right:20px;bottom:6px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+.slot .sbar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570);transition:transform .5s linear}
+#dots{position:absolute;left:0;right:0;top:4px;display:flex;justify-content:center;gap:4px;pointer-events:none}
+#dots i{width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.3);transition:width .35s var(--spr),background .3s}
+#dots i.on{width:12px;background:rgba(255,255,255,.9)}
+.ci{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.ci img{width:19px;height:19px}
+.ic{width:19px;height:19px;flex:none}
+.art{width:36px;height:36px;flex:none;border-radius:10px;background:#5b4a8a center/cover}
+.cm{flex:1;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap}
+.cm b{font:600 15px "Google Sans",Roboto,sans-serif;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:.005em}
+.cm span{font:500 12px "Google Sans",Roboto,sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.qb{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:transform .15s}
+.qb.t{width:auto;padding:0 13px;border-radius:19px;font:600 13px "Google Sans",Roboto,sans-serif}
+.qb:active,.tb:active,.cb:active,.lv:active{transform:scale(.9)}
+/* smal remsa runt kameran */
+#slim{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:600 11.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#slim .sl,#slim .sr{display:flex;align-items:center;gap:4px;overflow:hidden}
+#slim .ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px}.eq i{width:2.5px;background:#c9b6ff;border-radius:1px;animation:eq .5s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.2s}.eq i:nth-child(3){animation-delay:-.35s}
+.eq.off i{animation:none;height:3px}@keyframes eq{from{height:3px}to{height:11px}}
+/* utfällt */
+#exp{padding:16px 18px 16px}
+.row{display:flex;align-items:center;gap:10px}
+.lab{font:600 14px "Google Sans",Roboto,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.lab b{color:#fff}
+.big{font:500 42px/1.05 "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.big.tx{font-size:24px;margin-top:10px}
+.sub{font:500 13.5px "Google Sans",Roboto,sans-serif;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:12px;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:3px;background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570)}
+.seek{position:relative;height:30px;margin-top:6px;touch-action:none}
+.seek .bar{position:absolute;left:0;right:0;top:12px;margin:0}
+.seek .kn{position:absolute;top:7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4);transform:scale(.0);transition:transform .2s var(--spr)}
+.seek.on .kn,.seek:active .kn{transform:scale(1)}
+.times{display:flex;justify-content:space-between;font:500 11.5px "Google Sans",Roboto,sans-serif;color:var(--dim);font-variant-numeric:tabular-nums}
+.ctr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px}
+.cb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:transform .15s}
+.cb.pri{width:58px;height:58px;background:#d3e3fd}
+.btns{display:flex;gap:8px;margin-top:14px}
+.tb{flex:1;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);font:600 14px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;padding:0 10px;transition:transform .15s}
+.tb.pri{background:#d3e3fd;color:#0b1d3a}
+.others{display:flex;gap:8px;margin-top:16px;overflow:hidden}
+.oc{flex:1;height:44px;border-radius:22px;display:flex;align-items:center;gap:7px;padding:0 12px 0 6px;background:rgba(255,255,255,.08);font:600 13px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.oc .ci{width:32px;height:32px}.oc .ic{width:16px;height:16px}.oc .art{width:32px;height:32px;border-radius:9px}
+/* lampan: ett eget litet hjul med fem lägen */
+.lw{position:relative;height:96px;margin-top:6px;touch-action:none}
+.lw .halo{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.5),rgba(255,190,110,.14) 40%,rgba(255,190,110,0) 66%);pointer-events:none;transition:transform .35s var(--spr),opacity .35s}
+.lw .mk{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,215,154,.7),0 0 24px rgba(255,200,120,.45);pointer-events:none}
+.lv{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:grid;place-items:center;font:600 22px "Google Sans",Roboto,sans-serif;color:rgba(255,255,255,.55);background:rgba(255,255,255,.06);will-change:transform}
+.lv.on{background:radial-gradient(circle at 42% 36%,#fffaf0,#ffe1a8 50%,#f3b45f);color:#6b4211}
+.lw.anim .lv{transition:transform .42s var(--spr),opacity .3s}
+.hint{text-align:center;font:500 12px "Google Sans",Roboto,sans-serif;color:rgba(255,236,200,.62);margin-top:2px}
+#wash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .45s;background:radial-gradient(140% 70% at 50% 0%,rgba(255,214,150,.38),rgba(255,190,110,.1) 45%,rgba(10,8,4,.45) 100%)}
+/* hålla in: en linjal */
+#dial canvas{position:absolute;left:0;top:0}
+#dial .dl{position:absolute;left:0;right:0;top:9px;text-align:center;font:600 13.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+/* korta besked */
+#tst{display:flex;align-items:center;gap:10px;padding:0 9px 0 10px}
+#tst .ci{animation:pop .5s var(--spr)}
+#tst .th{width:40px;height:56px;flex:none;border-radius:9px;background:#222 center/cover;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+@keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.priv{position:fixed;z-index:6;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;transition:left .4s var(--spr),opacity .3s;pointer-events:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
+.rec{width:9px;height:9px;border-radius:50%;background:#f28b82;animation:rp 1.2s ease-in-out infinite;flex:none}@keyframes rp{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){#card,.slot,.lv{transition:opacity .2s!important}}
+</style>
+</head>
+<body>
+<div id="wash"></div>
+<div id="card" data-m="">
+  <div id="strip" class="L"><div id="row"></div><div id="dots"></div></div>
+  <div id="slim" class="L"></div>
+  <div id="exp" class="L"></div>
+  <div id="tst" class="L"></div>
+  <div id="dial" class="L"><canvas></canvas><div class="dl"></div></div>
+</div>
+<i class="priv" id="pc" style="background:#81c995;opacity:0"></i><i class="priv" id="pm" style="background:#fdba74;opacity:0"></i>
+<canvas id="fx"></canvas>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const card = $('#card'), row = $('#row'), slimEl = $('#slim'), expEl = $('#exp'), tstEl = $('#tst'), dialEl = $('#dial'), dotsEl = $('#dots'), fx = $('#fx'), g = fx.getContext('2d');
+const B = window.Bridge || { ready() {}, hit() {}, act() {}, lamp() {} };
+const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), two = n => String(n).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dur = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`; };
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const GEM = [[66, 133, 244], [155, 114, 203], [217, 101, 112]];
+const gem = u => { u = clamp(u, 0, 1) * 2; const i = Math.min(1, Math.floor(u)), f = u - i, a = GEM[i], b = GEM[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const hexRgb = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const sv = (d, c = '#fff', w = 2) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  timer: sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/>', '#ffe2ba'),
+  alarm: sv('<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M4 5l3-2.5M20 5l-3-2.5"/>', '#ffe2ba'),
+  bolt: '<svg class="ic" viewBox="0 0 24 24" fill="#7af0b8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  torch: sv('<path d="M7 3h10v4l-2 4v10H9V11L7 7z"/><path d="M7 7h10M12 14v2"/>', '#ffd79a'),
+  power: sv('<path d="M12 3v8M6.4 7a8 8 0 1 0 11.2 0"/>', '#ffd79a', 2.2),
+  play: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pause: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  playD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a" style="width:24px;height:24px"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pauseD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a" style="width:24px;height:24px"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  prev: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M18 5.5v13L9 12zM6 5.5h2v13H6z"/></svg>', next: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M6 5.5v13l9-6.5zM16 5.5h2v13h-2z"/></svg>',
+  note: sv('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', '#c9b6ff'),
+  nav: sv('<path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/>', '#8ab4f8', 2.2),
+  cal: sv('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', '#d7aefb'),
+  rec: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f28b82"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="#f28b82" stroke-width="1.6" opacity=".6"/></svg>',
+  plug: sv('<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>'),
+  dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', '#8ab4f8'),
+  dot: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#fff"/></svg>'
+};
+// ikoner för korta besked: [ikon, bakgrund]
+const TI = {
+  plug: [IC.plug, 'rgba(255,255,255,.12)'], bolt: [IC.bolt, 'rgba(122,240,184,.2)'],
+  check: [sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', '#7af0b8', 2.6), 'rgba(122,240,184,.2)'],
+  batt: [sv('<rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3"/><rect x="5.5" y="9.5" width="3" height="5" rx="1" fill="#f28b82" stroke="none"/>', '#f28b82'), 'rgba(242,139,130,.2)'],
+  mute: [sv('<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/>', '#ffb4a8'), 'rgba(255,180,168,.18)'],
+  vib: [sv('<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/>'), 'rgba(255,255,255,.12)'],
+  bell: [sv('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>'), 'rgba(255,255,255,.12)'],
+  buds: [sv('<path d="M7 4a3.5 3.5 0 0 0-3.5 3.5V11a3 3 0 0 0 6 0V8M7 4a3 3 0 0 1 3 3v8M17 4a3.5 3.5 0 0 1 3.5 3.5V11a3 3 0 0 1-6 0V8M17 4a3 3 0 0 0-3 3v8"/>', '#8ab4f8'), 'rgba(138,180,248,.2)'],
+  shot: [sv('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>', '#8ab4f8'), 'rgba(138,180,248,.2)'],
+  rec: [IC.rec, 'rgba(242,139,130,.18)'],
+  moon: [sv('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', '#d7aefb'), 'rgba(215,174,251,.18)'],
+  plane: [sv('<path d="M10.5 21l1.5-1.5V14l8 3v-2.5l-8-5V4.5a1.5 1.5 0 0 0-3 0v5l-8 5V17l8-3v5.5L10.5 21z"/>', '#8ab4f8', 1.7), 'rgba(138,180,248,.18)'],
+  leaf: [sv('<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l7-7"/>', '#7af0b8'), 'rgba(122,240,184,.18)']
+};
+
+// ================= LÄGET (kommer från Android) =================
+let W = innerWidth, H = innerHeight, CAM = { x: innerWidth / 2, y: 17, r: 6 }, SB = 34, Z = 46;
+let S = { locked: false, hide: true, media: null, lives: [], lamp: null, priv: {} };
+let items = [], primary = null, expanded = false, mini = false, toast = null, dial = null, G = null, shown = false;
+const at0 = Date.now();
+function size() { W = innerWidth; H = innerHeight; fx.width = W * DPR; fx.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); Z = Math.max(SB, CAM.y + CAM.r + 4) + 8; }
+
+function kindOf(l) { const m = { Timer: 'timer', Alarm: 'alarm', Navigering: 'nav', Laddar: 'ladd', 'Möte': 'mote', 'Skärminspelning': 'rec', Tidtagarur: 'timer', Stoppur: 'timer', Nedladdning: 'dl' }; return m[l.label] || 'live'; }
+const mediaPos = () => { const m = S.media; if (!m) return 0; const p = m.pos + (m.playing ? (Date.now() - (m.sent || at0)) : 0); return m.dur > 0 ? clamp(p, 0, m.dur) : Math.max(0, p); };
+function vals(it) {
+  if (it.type === 'musik') { const m = S.media || it.m; return { big: m.title, sm: m.artist, short: '', frac: m.dur > 0 ? mediaPos() / m.dur : null, c: [201, 182, 255] }; }
+  if (it.type === 'lampa') return { big: 'Ficklampa', sm: `Nivå ${S.lamp.lvl} av 5`, short: `${S.lamp.lvl}/5`, frac: S.lamp.lvl / 5, c: [255, 215, 150] };
+  const l = it.l, now = Date.now(), k = kindOf(l); let t = null, frac = null;
+  if (l.chrono) t = dur(l.down ? l.when - now : now - l.when);
+  if (!t && l.tstr) t = l.tstr;
+  if (l.max > 0) frac = clamp(l.prog / l.max, 0, 1);
+  else if (l.chrono && l.down) frac = clamp((l.when - now) / Math.max(1000, l.when - l.first), 0, 1);
+  let big = t ?? (l.max > 0 ? Math.round(frac * 100) + ' %' : l.title), sm = (t || l.max > 0) ? (l.title && l.title !== big ? l.title : l.label) : (l.text || l.label);
+  let short = t || (frac != null ? Math.round(frac * 100) + '%' : '');
+  if (k === 'mote') { const m = Math.ceil((l.when - now) / 60000); big = l.title; sm = (m > 0 ? 'om ' + m + ' min' : 'nu') + (l.text ? ' · ' + l.text : ''); short = m > 0 ? m + ' min' : 'nu'; }
+  if (k === 'nav') { big = l.title; sm = l.text; frac = null; short = (l.title || '').split(' ')[0]; }
+  if (k === 'ladd') { big = l.max > 0 ? Math.round(frac * 100) + ' %' : l.text; sm = l.title; }
+  return { big, sm, short, frac, k, t, c: l.accent ? hexRgb(l.accent) : [255, 255, 255] };
+}
+const iconOf = it => {
+  if (it.type === 'musik') return IC.note; if (it.type === 'lampa') return IC.torch;
+  const k = kindOf(it.l); if (IC[k]) return IC[k]; if (k === 'mote') return IC.cal;
+  return it.l.icon ? `<img src="${it.l.icon}" alt="">` : IC.dot;
+};
+const colOf = it => vals(it).c;
+const P = () => items.find(i => i.id === primary);
+const idxOf = id => Math.max(0, items.findIndex(i => i.id === id));
+
+window.AURA = {
+  set(json) { try { apply(typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.log('tumhjul', e); } },
+  outside() { if (expanded) setExp(false); if (dial) endDial(true); },
+};
+let lastToastKey = '', toastT = 0, layoutAt = 0;
+function apply(s) {
+  const was = S; S = s; CAM = s.cam || CAM; SB = s.sb || SB;
+  if (s.cam && (!was.cam || was.cam.x !== s.cam.x || was.cam.y !== s.cam.y || was.sb !== s.sb)) size();
+  if ((expanded || dial) && (was.fg !== s.fg || was.lock !== s.lock || was.locked !== s.locked)) { expanded = false; dial = null; }
+  const next = [];
+  if (s.lamp && s.lamp.on) next.push({ id: 'lampa', type: 'lampa' });
+  (s.lives || []).forEach(l => next.push({ id: 'l:' + l.key, type: 'live', l }));
+  if (s.media) next.push({ id: 'musik', type: 'musik', m: s.media });
+  const oldIds = items.map(i => i.id), added = next.filter(i => !oldIds.includes(i.id)), gone = oldIds.filter(i => !next.find(n => n.id === i));
+  if (gone.length && G && shown) suck(G);
+  items = next;
+  if (added.length && oldIds.length !== 0 || added.length && !primary) { primary = added[added.length - 1].id; mini = false; }
+  if (!items.find(i => i.id === primary)) primary = items.length ? items[Math.min(items.length - 1, wheel.t | 0)].id : null;
+  if (!primary) { expanded = false; mini = false; dial = null; }
+  if (dial && dial.id !== primary) dial = null;
+  if (s.toast && s.toast.key !== lastToastKey) { lastToastKey = s.toast.key; showToast(s.toast); }
+  else if (!s.toast && toast && toast.src) { /* Android har redan släppt beskedet */ }
+  layout();
+  if (added.length && G && shown && !s.hide) arrive(added[added.length - 1]);
+}
+
+// ================= GEOMETRI =================
+function stripG() { const w = Math.min(260, W - 56); return { x: CAM.x - w / 2, y: Z, w, h: 58, r: 29 }; }
+function geo() {
+  if (S.hide) return null;
+  if (toast) { const w = Math.min(330, W - 28), h = toast.img ? 70 : 58; return { m: 'toast', x: CAM.x - w / 2, y: Z, w, h, r: toast.img ? 24 : 29 }; }
+  const it = P(); if (!it || mini) return null;
+  if (dial) return Object.assign(stripG(), { m: 'dial', h: 64, r: 30 });
+  if (expanded) return { m: 'exp', x: 14, y: Z, w: W - 28, h: expH, r: 30 };
+  if (!S.locked) { const h = clamp(SB - 8, 22, 28), w = 140; return { m: 'slim', x: CAM.x - w / 2, y: CAM.y - h / 2, w, h, r: h / 2 }; }
+  return Object.assign(stripG(), { m: 'strip' });
+}
+let expH = 200, builtKey = '';
+function place(el, R) { el.style.left = R.x + 'px'; el.style.top = R.y + 'px'; el.style.width = R.w + 'px'; el.style.height = R.h + 'px'; el.style.borderRadius = R.r + 'px'; }
+function layout() {
+  const it = P();
+  // innehållet först (det utfällda kortet mäts efter sitt innehåll)
+  const key = JSON.stringify([items.map(i => i.id), primary, it && it.type === 'musik' ? [it.m.title, it.m.artist, it.m.playing, !!it.m.art, it.m.dur] : it && it.type === 'lampa' ? 1 : it && [it.l.title, it.l.label, (it.l.acts || []).join(), it.l.open, it.l.max > 0, !!it.l.chrono || !!it.l.tstr], S.locked, items.map(i => i.type === 'live' ? i.l.label + i.l.title : i.type === 'musik' ? i.m.title + i.m.playing : '').join()]);
+  if (key !== builtKey) { builtKey = key; buildAll(); }
+  if (expanded && it) { expEl.style.width = (W - 28) + 'px'; expH = Math.ceil(expEl.scrollHeight); }
+  const N = geo();
+  layoutAt = performance.now();
+  if (N) {
+    if (!shown || !G) { // väx ut ur kameran
+      card.classList.add('nt'); const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.style.opacity = 1; card.offsetWidth; card.classList.remove('nt');
+      shown = true; if (N.m !== 'slim') emerge(N);
+    }
+    card.style.opacity = 1; card.style.transform = ''; place(card, N); card.dataset.m = N.m;
+    if (N.m === 'strip' || N.m === 'dial') { $('#strip').style.width = N.w + 'px'; }
+    if (N.m === 'slim') { slimEl.style.width = N.w + 'px'; slimEl.style.height = N.h + 'px'; }
+    if (N.m === 'toast') { tstEl.style.width = N.w + 'px'; tstEl.style.height = N.h + 'px'; }
+  } else if (shown) { // tillbaka in i kameran
+    shown = false; const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.dataset.m = '';
+    setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
+  }
+  G = N;
+  wheelPlace(true);
+  const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
+  privDots(); upd(); reportHit(); dirty = true; wake();
+}
+function reportHit() {
+  const r = [];
+  if (G) r.push(G.m === 'slim' ? [G.x, G.y - 4, G.w, G.h + 8] : [G.x, G.y, G.w, G.h]);
+  if (!G && mini && items.length && !S.hide) r.push([CAM.x - 24, CAM.y - 24, 48, 48]);
+  B.hit(JSON.stringify(r));
+}
+function privDots() {
+  const p = S.priv || {}, bx = G && G.m === 'slim' ? G.x + G.w + 8 : CAM.x + CAM.r + 14; let o = 0;
+  [['#pc', p.cam], ['#pm', p.mic]].forEach(([s, on]) => { const e = $(s); e.style.opacity = on && !S.hide ? 1 : 0; e.style.top = CAM.y + 'px'; if (on) { e.style.left = (bx + o) + 'px'; o += 10; } });
+}
+
+// ================= INNEHÅLL =================
+function quick(it) {
+  if (it.type === 'musik') return `<button class="qb" data-c="mm" aria-label="Spela eller pausa">${it.m.playing ? IC.pause : IC.play}</button>`;
+  if (it.type === 'lampa') return `<button class="qb" data-c="lo" aria-label="Släck">${IC.power}</button>`;
+  const a = it.l.acts || [], k = kindOf(it.l);
+  if (k === 'rec' && a.length) return `<button class="qb t" data-c="a${Math.max(0, a.findIndex(x => /stopp|stop|avsluta/i.test(x)))}" style="background:rgba(242,139,130,.22);color:#ffd0ca">${esc(a.find(x => /stopp|stop|avsluta/i.test(x)) || a[0])}</button>`;
+  return a.length && k !== 'live' ? `<button class="qb t" data-c="a0">${esc(a[0])}</button>` : '';
+}
+const lead = (it, big) => it.type === 'musik' ? `<div class="art" style="${big ? 'width:52px;height:52px;border-radius:13px;' : ''}${it.m.art ? `background-image:url(${it.m.art})` : ''}"></div>` : `<div class="ci" style="background:${rgba(colOf(it), .18)}">${kindOf(it.l || {}) === 'rec' ? '<i class="rec"></i>' : iconOf(it)}</div>`;
+const F = (id, f, cls = '') => `data-id="${id}" data-f="${f}" ${cls}`;
+function slot(it, i) {
+  return `<div class="slot" data-i="${i}">${lead(it)}<div class="cm"><b ${F(it.id, 'big')}></b><span ${F(it.id, 'sm')}></span></div>${quick(it)}${it.type !== 'lampa' ? `<div class="sbar"><i ${F(it.id, 'frac')}></i></div>` : ''}</div>`;
+}
+function slimHtml(it) {
+  let L;
+  if (it.type === 'musik') L = `${it.m.art ? `<img class="ai" src="${it.m.art}" alt="">` : ''}<i class="eq ${it.m.playing ? '' : 'off'}"><i></i><i></i><i></i></i>`;
+  else if (it.type === 'lampa') L = `<span style="color:#ffd79a;display:flex;gap:3px;align-items:center">${IC.torch}<b ${F(it.id, 'short')}></b></span>`;
+  else L = `<span style="color:${rgba(colOf(it), 1)};display:flex;gap:3px;align-items:center">${kindOf(it.l) === 'rec' ? '<i class="rec" style="width:7px;height:7px"></i>' : iconOf(it)}<b ${F(it.id, 'short')}></b></span>`;
+  const others = items.filter(k => k.id !== it.id).slice(0, 2).map(k => `<span style="opacity:.8">${iconOf(k)}</span>`).join('');
+  return `<span class="sl">${L}</span><span class="sr">${others}${items.length > 3 ? `<span style="color:var(--dim)">+${items.length - 3}</span>` : ''}</span>`;
+}
+function full(it) {
+  let h;
+  if (it.type === 'musik') { const m = it.m;
+    h = `<div class="row">${lead(it, 1)}<div class="cm" data-c="open" style="cursor:pointer"><b style="font-size:17px">${esc(m.title)}</b><span style="font-size:13px">${esc(m.artist)}</span></div></div>
+      <div class="seek" data-seek><div class="bar"><i ${F(it.id, 'frac')}></i></div><i class="kn" data-kn></i></div>
+      <div class="times"><span ${F(it.id, 'pos')}></span><span>${m.dur > 0 ? dur(m.dur) : ''}</span></div>
+      <div class="ctr"><button class="cb" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cb pri" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pauseD : IC.playD}</button><button class="cb" data-c="mn" aria-label="Nästa">${IC.next}</button></div>`;
+  } else if (it.type === 'lampa') {
+    h = `<div class="row">${lead(it)}<div class="cm"><b>Ficklampa</b><span ${F(it.id, 'sm')}></span></div><button class="qb t" data-c="lo" style="background:rgba(255,206,130,.2);color:#ffe0ae;height:38px">Släck</button></div>
+      <div class="lw" data-lw><i class="halo"></i><i class="mk"></i>${[1, 2, 3, 4, 5].map(n => `<button class="lv" data-lv="${n}">${n}</button>`).join('')}</div>
+      <div class="hint">Svep i sidled för ljusstyrka</div>`;
+  } else { const L = it.l, v = vals(it), acts = (L.acts || []).slice(0, 3);
+    h = `<div class="row">${lead(it)}<span class="lab"><b>${esc(L.label)}</b>${L.app && L.app !== L.label ? ' · ' + esc(L.app) : ''}</span></div>
+      <div class="big ${v.t || L.max > 0 ? '' : 'tx'}" ${F(it.id, 'big')}></div><div class="sub" ${F(it.id, 'sm')}></div>
+      ${v.frac != null && v.k !== 'mote' ? `<div class="bar"><i ${F(it.id, 'frac')} style="${v.k === 'ladd' ? 'background:linear-gradient(90deg,#1f9e6e,#7af0b8)' : v.k === 'timer' ? 'background:#ffe2ba' : ''}"></i></div>` : ''}
+      ${acts.length || L.open ? `<div class="btns">${acts.map((a, i) => `<button class="tb ${i === 0 ? 'pri' : ''}" data-c="a${i}">${esc(a)}</button>`).join('')}${L.open ? '<button class="tb" data-c="open">Öppna</button>' : ''}</div>` : ''}`;
+  }
+  const others = items.filter(k => k.id !== it.id);
+  if (others.length) h += `<div class="others">${others.slice(0, 3).map(o => `<button class="oc" data-go="${o.id}">${lead(o)}<span ${F(o.id, o.type === 'musik' ? 'big' : 'short')} style="overflow:hidden;text-overflow:ellipsis"></span></button>`).join('')}</div>`;
+  return h;
+}
+let lwF = 3; // lampans hjul, flytande läge
+function buildAll() {
+  const it = P();
+  row.innerHTML = items.map(slot).join('');
+  dotsEl.innerHTML = items.length > 1 ? items.map(i => `<i data-d="${i.id}"></i>`).join('') : '';
+  slimEl.innerHTML = it ? slimHtml(it) : '';
+  expEl.innerHTML = it ? full(it) : '';
+  if (it && it.type === 'lampa') { lwF = S.lamp.lvl; lampWheel(false); bindLamp(); }
+  bindSeek(); cache();
+}
+let cacheEls = [];
+function cache() { cacheEls = [...document.querySelectorAll('[data-f]')]; }
+const vcache = {};
+function upd() { // texter och staplar, bara det som ändrats
+  for (const k in vcache) delete vcache[k];
+  for (const e of cacheEls) {
+    const id = e.dataset.id, it = items.find(i => i.id === id); if (!it) continue;
+    const v = vcache[id] || (vcache[id] = vals(it)), f = e.dataset.f;
+    if (f === 'frac') { const s = `scaleX(${clamp(v.frac ?? 0, 0, 1).toFixed(4)})`; if (e._v !== s) { e._v = s; e.style.transform = s; } continue; }
+    const t = f === 'pos' ? dur(mediaPos()) : (v[f] ?? ''); if (e._v !== t) { e._v = t; e.textContent = t; }
+  }
+  const kn = expEl.querySelector('[data-kn]'); if (kn && !seeking) { const v = P() && P().type === 'musik' ? vals(P()) : null; if (v && v.frac != null) kn.style.left = (v.frac * 100).toFixed(2) + '%'; }
+}
+setInterval(() => { if (shown && !S.hide) upd(); }, 500);
+
+// ================= HJULET =================
+const wheel = { v: 0, t: 0, vel: 0 };
+const SW = () => (G && (G.m === 'strip' || G.m === 'dial') ? G.w : stripG().w) - 52; // en sak i mitten, grannarna tittar fram i kanterna
+function wheelPlace(snap) {
+  const n = items.length, i = idxOf(primary);
+  wheel.t = i; if (snap === true && !dragging) { if (Math.abs(wheel.v - i) > 1.5 || !shown) wheel.v = i; }
+  wake();
+  dotsEl.querySelectorAll('i').forEach(d => d.classList.toggle('on', d.dataset.d === primary));
+}
+function wheelDraw() {
+  const sw = SW(), w = sw + 52, slots = row.children;
+  for (let i = 0; i < slots.length; i++) {
+    const d = i - wheel.v, a = Math.min(1, Math.abs(d)), s = slots[i];
+    const x = w / 2 - sw / 2 + d * sw - Math.sign(d) * a * 18; // grannarna ligger lite närmare, som på ett hjul
+    s.style.width = sw + 'px';
+    s.style.transform = `translateX(${x.toFixed(1)}px) scale(${(1 - a * .14).toFixed(3)})`;
+    s.style.opacity = (1 - a * .62).toFixed(3);
+    const c = Math.abs(d) < .5; if (s._c !== c) { s._c = c; s.style.pointerEvents = c ? 'auto' : 'none'; }
+  }
+}
+
+// ================= TRYCK OCH SVEP =================
+let dragging = null, seeking = false, clickBlock = 0, idleT = 0;
+const tick = () => B.act('tick', '', 0);
+function poke() { clearTimeout(idleT); if (expanded) idleT = setTimeout(() => setExp(false), 8000); }
+function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) shimmer(); }
+function go(id, dir) {
+  if (!id || id === primary) return; primary = id; mini = false; tick();
+  layout();
+  if (G && (G.m === 'exp' || G.m === 'slim')) { const el = G.m === 'exp' ? expEl : slimEl; el.animate([{ transform: `translateX(${dir * 34}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  if (G && G.m === 'strip') snapFx(dir);
+}
+card.addEventListener('pointerdown', e => {
+  poke(); if (e.target.closest('[data-lw],[data-seek]')) return;
+  const d = dragging = { x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, lt: performance.now(), vx: 0, vy: 0, axis: null, v0: wheel.v, lastI: Math.round(wheel.v) };
+  try { card.setPointerCapture(e.pointerId); } catch {}
+  d.hold = setTimeout(() => { if (dragging === d && !d.axis) { d.held = 1; startHold(d); } }, 430);
+});
+card.addEventListener('pointermove', e => {
+  const d = dragging; if (!d) return; const now = performance.now(), dx = e.clientX - d.x, dy = e.clientY - d.y, k = Math.max(1, now - d.lt);
+  d.vx = (e.clientX - d.lx) / k; d.vy = (e.clientY - (d.ly ?? d.y)) / k; d.lx = e.clientX; d.ly = e.clientY; d.lt = now;
+  if (d.held) { if (dial) moveDial(dx); return; }
+  if (!d.axis && Math.hypot(dx, dy) > 9) { d.axis = Math.abs(dx) > Math.abs(dy) * 1.1 ? 'x' : 'y'; clearTimeout(d.hold); clickBlock = now; }
+  if (!d.axis || !G) return;
+  if (d.axis === 'x' && G.m === 'strip') { const n = items.length; let v = d.v0 - dx / SW(); if (v < 0) v *= .3; if (v > n - 1) v = n - 1 + (v - n + 1) * .3; wheel.v = v; wheel.vel = 0;
+    const ri = clamp(Math.round(v), 0, n - 1); if (ri !== d.lastI) { d.lastI = ri; tick(); } wheelDraw(); }
+  else if (d.axis === 'x') card.style.transform = `translateX(${(dx * .18).toFixed(1)}px)`;
+  else { const r = dy > 0 ? Math.min(28, dy * .22) : Math.max(-18, dy * .3); card.style.transform = `translateY(${r.toFixed(1)}px) scale(${(1 + Math.max(0, dy) / 900).toFixed(3)})`; }
+});
+function up(e) {
+  const d = dragging; dragging = null; if (!d) return; clearTimeout(d.hold); card.style.transform = '';
+  const dx = e.clientX - d.x, dy = e.clientY - d.y, now = performance.now();
+  if (d.held) { if (dial) endDial(); return; }
+  if (!d.axis) { // tryck
+    if (now - d.t > 450 || now - layoutAt < 300 || e.target.closest('[data-c],[data-go],button')) return;
+    if (G && G.m === 'toast') { if (toast && toast.tap) B.act('toast', '', 0); hideToast(); return; }
+    if (G && (G.m === 'strip' || G.m === 'slim')) setExp(true);
+    return;
+  }
+  if (!G) return;
+  const n = items.length, i = idxOf(primary);
+  if (d.axis === 'x') {
+    if (G.m === 'strip') { const t = clamp(Math.round(wheel.v - d.vx * 170 / SW()), 0, n - 1); const nid = items[t].id; if (nid !== primary) { primary = nid; tick(); layout(); snapFx(t > i ? 1 : -1); } else wheelPlace(); wake(); return; }
+    if (G.m === 'toast') { hideToast(); return; }
+    if ((Math.abs(dx) > 40 || Math.abs(d.vx) > .45) && n > 1) { const dir = dx < 0 ? 1 : -1; go(items[(i + dir + n) % n].id, dir); }
+    return;
+  }
+  // upp och ner
+  if (dy > 36 || d.vy > .5) { if (G.m === 'strip' || G.m === 'slim') setExp(true); return; }
+  if (dy < -28 || d.vy < -.5) { if (G.m === 'toast') hideToast(); else if (G.m === 'exp') setExp(false); else if (G.m === 'strip') { mini = true; tick(); suck(G); layout(); } }
+}
+card.addEventListener('pointerup', up); card.addEventListener('pointercancel', e => { const d = dragging; dragging = null; if (d) clearTimeout(d.hold); card.style.transform = ''; if (dial) endDial(true); wheelPlace(); });
+card.addEventListener('click', e => {
+  if (performance.now() - clickBlock < 350) return;
+  const go2 = e.target.closest('[data-go]'); if (go2) { const i = idxOf(primary), j = idxOf(go2.dataset.go); go(go2.dataset.go, j > i ? 1 : -1); return; }
+  const lv = e.target.closest('[data-lv]'); if (lv) { lwF = +lv.dataset.lv; lampWheel(true); setLvl(lwF); return; }
+  const b = e.target.closest('[data-c]'); if (!b) return; poke(); cmd(b.dataset.c, b);
+});
+document.addEventListener('pointerdown', e => {
+  if (!G && mini && Math.hypot(e.clientX - CAM.x, e.clientY - CAM.y) < 30) { mini = false; tick(); layout(); if (G) emerge(G); return; }
+  if (expanded && !e.target.closest('#card')) setExp(false);
+});
+function cmd(c, el) {
+  if (c.startsWith('t') && c.length === 2 && toast) { B.act('toast', '', +c[1]); hideToast(); return; }
+  const it = P(); if (!it) return;
+  if (c === 'mm') { B.act(S.media && S.media.playing ? 'pause' : 'play', '', 0); burst(el, gem); }
+  if (c === 'mn' || c === 'mp') { B.act(c === 'mn' ? 'next' : 'prev', '', 0); burst(el, gem); }
+  if (c === 'lo') { B.lamp(0); lampOffFx(); }
+  if (c[0] === 'a' && it.type === 'live') { B.act('action', it.l.key, +c.slice(1)); burst(el, () => colOf(it)); }
+  if (c === 'open') { B.act('open', it.type === 'live' ? it.l.key : 'media', 0); setExp(false); }
+}
+function setLvl(n) { n = clamp(Math.round(n), 1, 5); if (!S.lamp || n === S.lamp.lvl) return; S.lamp.lvl = n; B.lamp(n); upd(); const w = $('#wash'); if (G && G.m === 'exp') w.style.opacity = (.3 + n * .12).toFixed(2); }
+
+// lampans hjul: fem lägen som rullar under ringen i mitten
+function lampWheel(anim) {
+  const lw = expEl.querySelector('[data-lw]'); if (!lw) return; lw.classList.toggle('anim', !!anim);
+  lw.querySelectorAll('[data-lv]').forEach(b => { const d = +b.dataset.lv - lwF, a = Math.min(2, Math.abs(d));
+    b.style.transform = `translateX(${(d * 66).toFixed(1)}px) scale(${(1 - a * .16).toFixed(3)})`; b.style.opacity = (1 - a * .3).toFixed(2); b.classList.toggle('on', +b.dataset.lv <= Math.round(lwF)); });
+  const h = lw.querySelector('.halo'), l = clamp(lwF, 1, 5); h.style.transform = `scale(${(.45 + l * .13).toFixed(2)})`; h.style.opacity = (.3 + l * .14).toFixed(2);
+}
+function bindLamp() {
+  const lw = expEl.querySelector('[data-lw]'); if (!lw) return; let d = null;
+  lw.addEventListener('pointerdown', e => { e.stopPropagation(); poke(); d = { x: e.clientX, f: lwF, m: 0 }; lw.setPointerCapture(e.pointerId); });
+  lw.addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x; d.m = Math.max(d.m, Math.abs(dx)); if (d.m < 6) return;
+    let f = d.f - dx / 66; if (f < 1) f = 1 - (1 - f) * .3; if (f > 5) f = 5 + (f - 5) * .3; lwF = f; lampWheel(false); const r = clamp(Math.round(f), 1, 5); if (r !== S.lamp.lvl) setLvl(r); });
+  lw.addEventListener('pointerup', e => { if (!d) return; const D = d; d = null; if (D.m < 6) { const b = e.target.closest('[data-lv]'); if (b) { lwF = +b.dataset.lv; setLvl(lwF); } } else lwF = clamp(Math.round(lwF), 1, 5); lampWheel(true); clickBlock = performance.now(); });
+  lw.addEventListener('pointercancel', () => { d = null; lwF = S.lamp.lvl; lampWheel(true); });
+}
+// musik: dra i stapeln för att spola
+function bindSeek() {
+  const sk = expEl.querySelector('[data-seek]'); if (!sk) return; const kn = sk.querySelector('[data-kn]'), fill = sk.querySelector('[data-f=frac]'); let pos = 0;
+  const at = e => { const r = sk.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+  const show = f => { kn.style.left = (f * 100).toFixed(2) + '%'; fill.style.transform = `scaleX(${f.toFixed(4)})`; fill._v = ''; const p = expEl.querySelector('[data-f=pos]'); if (p && S.media) { p.textContent = dur(f * S.media.dur); p._v = ''; } };
+  sk.addEventListener('pointerdown', e => { if (!S.media || !(S.media.dur > 0)) return; e.stopPropagation(); poke(); seeking = true; sk.classList.add('on'); sk.setPointerCapture(e.pointerId); pos = at(e); show(pos); });
+  sk.addEventListener('pointermove', e => { if (!seeking) return; const f = at(e); if (Math.floor(f * S.media.dur / 10000) !== Math.floor(pos * S.media.dur / 10000)) tick(); pos = f; show(f); });
+  const end = () => { if (!seeking) return; seeking = false; sk.classList.remove('on'); const ms = Math.round(pos * S.media.dur); B.act('seek', '', ms); S.media.pos = ms; S.media.sent = Date.now(); clickBlock = performance.now(); };
+  sk.addEventListener('pointerup', end); sk.addEventListener('pointercancel', end);
+}
+
+// ================= HÅLLA IN: LINJAL =================
+function startHold(d) {
+  const it = P(); if (!it || !G) return;
+  if (G.m === 'slim' || G.m === 'toast' || G.m === 'exp') return;
+  if (it.type === 'musik' && S.media && S.media.dur > 0) dial = { id: it.id, k: 'm', base: mediaPos(), v: mediaPos() };
+  else if (it.type === 'lampa') dial = { id: it.id, k: 'l', base: S.lamp.lvl, v: S.lamp.lvl };
+  else { setExp(true); return; }
+  tick(); layout(); drawDial();
+}
+function moveDial(dx) {
+  if (!dial) return; const old = dial.v;
+  if (dial.k === 'm') { dial.v = clamp(dial.base + dx * 600, 0, S.media.dur); if (Math.floor(dial.v / 5000) !== Math.floor(old / 5000)) tick(); }
+  else { dial.v = clamp(dial.base + Math.round(dx / 40), 1, 5); if (dial.v !== old) setLvl(dial.v); }
+  drawDial();
+}
+function endDial(cancel) {
+  if (!dial) return; const D = dial; dial = null;
+  if (!cancel && D.k === 'm') { B.act('seek', '', Math.round(D.v)); S.media.pos = Math.round(D.v); S.media.sent = Date.now(); }
+  clickBlock = performance.now(); layout();
+}
+function drawDial() {
+  if (!dial || !G) return; const cv = dialEl.querySelector('canvas'), w = G.w, h = 64; dialEl.style.width = w + 'px'; dialEl.style.height = h + 'px';
+  if (cv.width !== w * DPR) { cv.width = w * DPR; cv.height = h * DPR; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+  const c = cv.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, w, h);
+  const step = dial.k === 'm' ? 8 : 40, off = dial.k === 'm' ? dial.v / 600 : (dial.v - 1) * 40;
+  for (let x = -step; x < w + step; x += step) { const wx = x - (off % step) + (w / 2 % step), n = Math.round((wx - w / 2 + off) / step), big = dial.k === 'l' || n % 5 === 0;
+    if (dial.k === 'l' && (n < 0 || n > 4)) continue; const fade = 1 - Math.min(1, Math.abs(wx - w / 2) / (w / 2));
+    c.fillStyle = `rgba(255,255,255,${((big ? .6 : .25) * fade).toFixed(3)})`; c.fillRect(wx - .75, h - (big ? 24 : 16), 1.5, big ? 16 : 8); }
+  const col = dial.k === 'm' ? c.createLinearGradient(0, 0, 0, h) : '#ffd79a'; if (dial.k === 'm') { col.addColorStop(0, '#9b72cb'); col.addColorStop(1, '#4285f4'); }
+  c.fillStyle = col; c.beginPath(); c.roundRect(w / 2 - 1.5, h - 30, 3, 24, 2); c.fill();
+  dialEl.querySelector('.dl').textContent = dial.k === 'm' ? `Spola till ${dur(dial.v)} / ${dur(S.media.dur)}` : `Ljusstyrka ${dial.v} av 5`;
+}
+
+// ================= KORTA BESKED =================
+function showToast(t) {
+  clearTimeout(toastT); toast = t; expanded = false; dial = null;
+  tstEl.innerHTML = `${(() => { const ti = TI[t.icon] || TI.bell; return `<div class="ci" style="background:${ti[1]}">${ti[0]}</div>`; })()}<div class="cm"><b>${esc(t.title)}</b><span>${esc(t.sub)}</span></div>${t.tap && t.img ? '<button class="qb t" data-c="t1">Dela</button>' : ''}${t.img ? `<div class="th" style="background-image:url(${t.img})"></div>` : ''}`;
+  layout(); if (G) emerge(G, TI[t.icon] ? null : null);
+  toastT = setTimeout(hideToast, clamp(t.ms || 2600, 1200, 6000));
+}
+function hideToast() { if (!toast) return; clearTimeout(toastT); toast = null; layout(); }
+
+// ================= PARTIKLAR MED UPPGIFT =================
+// bara när något händer: en sak kommer, byts, försvinner eller ett besked dyker upp
+const PS = []; let dirty = true, running = false, flashEnd = 0;
+function spark(o) { PS.push(Object.assign({ k: 0, d: .7, s: 1.5, vx: 0, vy: 0, c: gem(rnd()), star: rnd() < .3 }, o)); wake(); }
+function emerge(R) { for (let i = 0; i < 26; i++) { const tx = R.x + 16 + rnd() * (R.w - 32), ty = R.y + (rnd() < .5 ? 2 : R.h - 2); spark({ x: CAM.x, y: CAM.y, tx, ty, seek: 1, d: .5 + rnd() * .2, delay: i * .006, arc: (rnd() - .5) * 30 }); } }
+function arrive(it) { if (!G) return; const c = colOf(it); for (let i = 0; i < 18; i++) spark({ x: CAM.x, y: CAM.y, tx: G.x + G.w / 2 + (rnd() - .5) * G.w * .6, ty: G.y + G.h / 2 + (rnd() - .5) * G.h * .5, seek: 1, d: .55, delay: i * .01, c: it.type === 'musik' ? gem(rnd()) : c, arc: (rnd() - .5) * 26 }); }
+function suck(R) { for (let i = 0; i < 20; i++) spark({ x: R.x + rnd() * R.w, y: R.y + rnd() * R.h, tx: CAM.x, ty: CAM.y, seek: 1, d: .42 + rnd() * .15 }); }
+function snapFx(dir) { if (!G) return; const it = P(), c = it ? colOf(it) : null, x = dir > 0 ? G.x + G.w - 14 : G.x + 14; for (let i = 0; i < 12; i++) spark({ x, y: G.y + 10 + rnd() * (G.h - 20), vx: -dir * (1 + rnd() * 2), vy: (rnd() - .5) * 1.2, d: .45, c: it && it.type === 'musik' ? gem(rnd()) : c }); }
+function burst(el, cf) { if (!el) return; const r = el.getBoundingClientRect(); for (let i = 0; i < 14; i++) { const a = rnd() * 6.283; spark({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, d: .45, c: (cf || gem)(rnd()) }); } }
+function lampOffFx() { for (let i = 0; i < 30; i++) { const a = rnd() * 6.283, R = 30 + rnd() * 60; spark({ x: CAM.x + Math.cos(a) * R, y: CAM.y + 30 + Math.sin(a) * R * .6, tx: CAM.x, ty: CAM.y, seek: 1, d: .5, c: [255, 215, 150] }); } }
+function shimmer() { if (!G) return; const y = G.y + G.h; for (let i = 0; i < 16; i++) spark({ x: G.x + 20 + rnd() * (G.w - 40), y: y - 1, vx: (rnd() - .5) * .6, vy: .3 + rnd() * .5, d: .6, s: 1.2 }); }
+const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+function wake() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.04, (now - last) / 1000); last = now;
+  // hjulet glider med fjäder till rätt plats
+  let moving = false;
+  if (!dragging || dragging.axis !== 'x') { const k = 230, z = 2 * .82 * Math.sqrt(k); wheel.vel += (-(wheel.v - wheel.t) * k - wheel.vel * z) * dt; wheel.v += wheel.vel * dt; moving = Math.abs(wheel.vel) > .002 || Math.abs(wheel.v - wheel.t) > .001; if (!moving) wheel.v = wheel.t; }
+  wheelDraw();
+  const flashing = S.flash && now < flashEnd;
+  if (PS.length || dirty || flashing) {
+    g.clearRect(0, 0, W, H); dirty = false;
+    if (!S.hide) {
+      if (flashing) { const c = hexRgb(S.flash.color), a = .55 + .45 * Math.sin(now / 160); for (let i = 0; i < 48; i++) { const u = i / 48, on = u < (S.flash.frac ?? 1), an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(on ? c : [255, 255, 255], on ? a : .12); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, on ? 1.7 : 1, 0, 6.283); g.fill(); } }
+      else if (mini && items.length && !G) { const n = items.length; for (let i = 0; i < 54; i++) { const u = i / 54, k = Math.floor(u * n), lu = u * n - k; if (lu > .84) continue; const it = items[k], an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(it.type === 'musik' ? gem(lu) : colOf(it), .9); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, 1.6, 0, 6.283); g.fill(); } }
+    }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = PS.length - 1; i >= 0; i--) { const s = PS[i]; if (s.delay > 0) { s.delay -= dt; continue; } s.k += dt / s.d; if (s.k >= 1) { PS[i] = PS[PS.length - 1]; PS.pop(); continue; }
+      let x, y; if (s.seek) { const e = ease(s.k), m = Math.sin(s.k * Math.PI) * (s.arc || 0); x = s.x + (s.tx - s.x) * e + m; y = s.y + (s.ty - s.y) * e; } else { s.x += s.vx * dt * 60; s.y += s.vy * dt * 60; s.vx *= .95; s.vy *= .95; x = s.x; y = s.y; }
+      g.globalAlpha = (s.k < .2 ? s.k / .2 : 1 - (s.k - .2) / .8) * .95; g.fillStyle = rgba(s.c, 1);
+      if (s.star) { const z = s.s * 2.2; g.beginPath(); g.moveTo(x, y - z); g.quadraticCurveTo(x, y, x + z, y); g.quadraticCurveTo(x, y, x, y + z); g.quadraticCurveTo(x, y, x - z, y); g.quadraticCurveTo(x, y, x, y - z); g.fill(); }
+      else g.fillRect(x - s.s, y - s.s, s.s * 2, s.s * 2); }
+    g.restore(); if (PS.length > 300) PS.length = 300;
+    if (!PS.length && !flashing) dirty = true; // rita en sista gång utan partiklar
+  }
+  if (moving || PS.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
+}
+const _apply = apply;
+apply = function (s) { const f = s.flash && (!S.flash || S.flash.at !== s.flash.at); _apply(s); if (f) { flashEnd = performance.now() + s.flash.ms; wake(); } };
+window.AURA.set = json => { try { apply(typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.log('tumhjul', e); } };
+addEventListener('resize', () => { size(); builtKey = ''; layout(); });
+size(); layout(); B.ready();
+})();
+</script>
+</body>
+</html>

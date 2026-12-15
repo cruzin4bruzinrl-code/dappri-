@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var updateText: TextView
     private lateinit var diag: TextView
     private lateinit var calState: TextView
+    private lateinit var mediaState: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +52,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
 
         col.addView(label("dappri", 40f, Color.WHITE, true))
-        col.addView(label("Aura – glas som hänger ut från kameran. På låsskärmen och hemskärmen ett glaskort, inne i appar en smal remsa runt kameran.", 15f, 0xB3FFFFFF.toInt(), false).apply {
+        col.addView(label("Tumhjulet – svep i sidled mellan allt som pågår, håll in för att spola eller ställa lampan, dra ner för mer. Inne i appar en smal remsa runt kameran.", 15f, 0xB3FFFFFF.toInt(), false).apply {
             setPadding(0, dp(6), 0, dp(24))
         })
 
@@ -77,6 +78,12 @@ class MainActivity : Activity() {
         col.addView(card("4 · Kalender", "Valfritt: visar nästa möte med nedräkning 15 minuter innan.",
             calState, "Ge tillgång till kalendern") {
             requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), 8)
+        })
+
+        mediaState = state()
+        col.addView(card("5 · Bilder och videor", "Valfritt: visar skärmbilden och sparade skärminspelningar i dappri, med Visa och Dela.",
+            mediaState, "Ge tillgång till bilder") {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO), 9)
         })
 
         val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
@@ -119,6 +126,8 @@ class MainActivity : Activity() {
         toggle("Laddning och lågt batteri", "c_charge", true)
         toggle("Betalningar tänder ringen grönt", "c_pay", true)
         toggle("Skärminspelning", "c_rec", true)
+        toggle("Skärmbilder och sparade inspelningar", "c_shot", true)
+        toggle("Stör ej, flygplansläge och energisparläge", "c_sys", true)
         toggle("Nästa möte (inom 15 min)", "c_meet", true)
         toggle("Prick när kamera eller mikrofon används", "c_priv", true)
         toggle("På låsskärmen", "c_lock", true)
@@ -252,6 +261,7 @@ class MainActivity : Activity() {
         val installOn = packageManager.canRequestPackageInstalls()
         setState(a11yState, a11yOn); setState(notifState, notifOn); setState(installState, installOn)
         setState(calState, checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        setState(mediaState, checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
 
     // ---------- små UI-hjälpare ----------

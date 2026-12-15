@@ -45,6 +45,7 @@ class DropService : AccessibilityService() {
 
     // ---------- Aura: laddning, batteri och nästa möte ----------
     private var wasPlugged: Boolean? = null
+    private var lastPct = -1
     private val battReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             try { onBattery(i) } catch (e: Throwable) { Hub.err("batteri", e) }
@@ -71,7 +72,28 @@ class DropService : AccessibilityService() {
             Hub.toast("Laddare urkopplad", "$pct % kvar", "plug")
         }
         if (wasPlugged == false && plugged && Hub.cfg.charge) Hub.toast("Laddar", "$pct %", "bolt")
+        if (plugged && pct >= 100 && lastPct in 0..99 && Hub.cfg.charge) Hub.toast("Fulladdad", "Du kan dra ur laddaren", "bolt")
+        lastPct = pct
         wasPlugged = plugged
+    }
+
+    private var shots: Shots? = null
+    /** Korta besked för Stör ej, flygplansläge och energisparläge. */
+    private val sysReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (!Hub.cfg.sys) return
+            try {
+                when (i.action) {
+                    android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
+                        val f = getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter
+                        if (f == android.app.NotificationManager.INTERRUPTION_FILTER_ALL) Hub.toast("Stör ej av", "Aviseringar hörs igen", "bell")
+                        else Hub.toast("Stör ej på", "Aviseringar tystas", "moon")
+                    }
+                    Intent.ACTION_AIRPLANE_MODE_CHANGED -> if (i.getBooleanExtra("state", false)) Hub.toast("Flygplansläge på", "Mobilnät och samtal av", "plane") else Hub.toast("Flygplansläge av", "Mobilnätet ansluter", "plane")
+                    android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> if (getSystemService(android.os.PowerManager::class.java).isPowerSaveMode) Hub.toast("Energisparläge på", "Batteriet räcker längre", "leaf") else Hub.toast("Energisparläge av", "Full prestanda", "leaf")
+                }
+            } catch (e: Throwable) { Hub.err("system", e) }
+        }
     }
 
     private val meetCheck = object : Runnable {
@@ -150,6 +172,12 @@ class DropService : AccessibilityService() {
         registerReceiver(screenReceiver, f, Context.RECEIVER_EXPORTED)
         val bf = IntentFilter().apply { addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_BATTERY_LOW) }
         registerReceiver(battReceiver, bf, Context.RECEIVER_EXPORTED)
+        val sf = IntentFilter().apply {
+            addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED); addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        }
+        registerReceiver(sysReceiver, sf, Context.RECEIVER_EXPORTED)
+        shots = Shots(this, handler).also { it.start() }
         handler.postDelayed(meetCheck, 3_000)
         syncLock()
         handler.postDelayed(updateCheck, 5_000)
@@ -160,12 +188,16 @@ class DropService : AccessibilityService() {
         val t = event?.eventType ?: return
         if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: ""
-            if (pkg.isNotEmpty() && pkg != Hub.fgPkg && pkg != packageName) { Hub.fgPkg = pkg; Hub.changed() }
+            // Samsungs skärmbildsverktyg: kort besked även utan bildåtkomst
+            if (pkg == "com.samsung.android.app.smartcapture") shots?.fallback()
+            if (pkg.isNotEmpty() && pkg != Hub.fgPkg && pkg != packageName && pkg !in OVERLAYS) { Hub.fgPkg = pkg; Hub.changed() }
         }
         if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkEnv()
     }
 
     private var sawStatusBar = false
+    /** Fönster som lägger sig ovanpå appen utan att byta app: ska inte ändra dapprins läge. */
+    private val OVERLAYS = setOf("com.samsung.android.app.smartcapture", "com.android.systemui", "com.samsung.android.app.cocktailbarservice", "com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
 
     /** Gömmer droppen när notispanelen är nere, i helskärm och för tangentbordet. */
     private fun checkEnv() {
@@ -204,6 +236,8 @@ class DropService : AccessibilityService() {
         Hub.serviceUp = false
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(battReceiver) } catch (e: Exception) { }
+        try { unregisterReceiver(sysReceiver) } catch (e: Exception) { }
+        shots?.stop()
         handler.removeCallbacksAndMessages(null)
         aura?.detach()
         aura = null

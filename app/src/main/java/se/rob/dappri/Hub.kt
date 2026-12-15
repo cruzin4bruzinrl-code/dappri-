@@ -146,7 +146,7 @@ class Cfg {
     var bounce = "med"; var speed = "normal"
     var frost = 50
     var stretch = true; var haptic = true; var autoHide = true
-    var priv = true; var meet = true; var charge = true; var pay = true; var rec = true
+    var priv = true; var meet = true; var charge = true; var pay = true; var rec = true; var shot = true; var sys = true
     var showArt = true; var showTitle = true; var showTime = true
     var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true; var callPeek = false
 
@@ -162,7 +162,7 @@ class Cfg {
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
         nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
         priv = p.getBoolean("c_priv", true); meet = p.getBoolean("c_meet", true); charge = p.getBoolean("c_charge", true)
-        pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)
+        pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true); shot = p.getBoolean("c_shot", true); sys = p.getBoolean("c_sys", true)
         frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true); callPeek = p.getBoolean("c_callpeek", false)
     }
 
@@ -222,10 +222,13 @@ object Hub {
 
     /** Korta besked: visas en stund i dappri och försvinner sedan av sig själva. */
     var toastKey = ""; var toastTitle = ""; var toastSub = ""; var toastIcon = ""; var toastAt = 0L
-    fun toast(title: String, sub: String, icon: String) {
-        toastAt = SystemClock.uptimeMillis(); toastKey = "t$toastAt"; toastTitle = title; toastSub = sub; toastIcon = icon; changed()
+    /** Bild i beskedet (skärmbild), och filen som öppnas eller delas när man trycker. */
+    var toastImg = ""; var toastUri: android.net.Uri? = null; var toastMime = ""; var toastMs = 2600L
+    fun toast(title: String, sub: String, icon: String, img: String = "", uri: android.net.Uri? = null, mime: String = "", ms: Long = 2600L) {
+        toastAt = SystemClock.uptimeMillis(); toastKey = "t$toastAt"; toastTitle = title; toastSub = sub; toastIcon = icon
+        toastImg = img; toastUri = uri; toastMime = mime; toastMs = ms; changed()
     }
-    fun toastLive() = toastKey.isNotEmpty() && SystemClock.uptimeMillis() - toastAt < 3000
+    fun toastLive() = toastKey.isNotEmpty() && SystemClock.uptimeMillis() - toastAt < toastMs + 400
 
     /** Kamera eller mikrofon används just nu (av någon app). */
     var camInUse = false; var micInUse = false

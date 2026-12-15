@@ -4,15 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{color-scheme:dark;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.2,1.12,.32,1);--out:cubic-bezier(.2,.8,.2,1)}
+@font-face{font-family:GSF;src:url(fonts/gsf.woff2) format("woff2");font-weight:100 1000;font-display:block}
+:root{color-scheme:dark;--gb:#2b55c4;--surf:#26272c;--dim:rgba(255,255,255,.64);--spr:cubic-bezier(.2,1.12,.32,1);--out:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 "Google Sans",Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 GSF,Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #card{position:fixed;z-index:5;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;touch-action:none;contain:layout paint style;
-  background:linear-gradient(172deg,rgba(64,69,88,.97),rgba(22,25,35,.985));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.11),0 10px 26px rgba(0,0,0,.34);
+  background:linear-gradient(180deg,#1e1f24,#131418);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.06),0 10px 28px rgba(0,0,0,.45);
   transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out),opacity .22s,transform .4s var(--spr)}
-#card.nt{transition:none}
+#card.nt,#halo.nt{transition:none}
+#lit{position:absolute;inset:0;pointer-events:none;opacity:var(--lit,0);transition:opacity .9s ease-out;
+  background:radial-gradient(75% 46px at 50% 100%,rgba(170,232,255,1),rgba(96,170,250,.85) 32%,rgba(44,100,190,.45) 62%,rgba(30,60,140,0) 100%),
+  radial-gradient(24% 40px at 6% 92%,rgba(100,180,255,.75),transparent 100%),radial-gradient(24% 40px at 94% 92%,rgba(100,180,255,.75),transparent 100%),
+  linear-gradient(0deg,rgba(150,225,255,.9),rgba(150,225,255,0) 4px)}
+#card.flare #lit{animation:flare 2.6s cubic-bezier(.3,.6,.3,1)}
+@keyframes flare{0%{opacity:0;transform:translateY(30%)}15%{opacity:1;transform:none}50%{opacity:.85}100%{opacity:var(--lit,0)}}
+#halo{position:fixed;z-index:4;left:0;top:0;pointer-events:none;opacity:0;box-shadow:0 10px 34px 6px rgba(40,120,255,.6),0 18px 46px rgba(70,190,255,.35);
+  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out),opacity .9s ease-out}
+#halo.flare{animation:hflare 2.6s cubic-bezier(.3,.6,.3,1)}@keyframes hflare{0%{opacity:0}15%{opacity:1}50%{opacity:.8}100%{opacity:var(--lit,0)}}
+#card>.L{z-index:1}
 .L{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .22s}
 #card[data-m=strip] #strip,#card[data-m=slim] #slim,#card[data-m=exp] #exp,#card[data-m=toast] #tst,#card[data-m=dial] #dial{opacity:1;pointer-events:auto;transition:opacity .3s .08s}
 /* hjulet */
@@ -25,58 +36,60 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #dots{position:absolute;left:0;right:0;top:4px;display:flex;justify-content:center;gap:4px;pointer-events:none}
 #dots i{width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.3);transition:width .35s var(--spr),background .3s}
 #dots i.on{width:12px;background:rgba(255,255,255,.9)}
-.ci{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.ci{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--surf)}
 .ci img{width:19px;height:19px}
 .ic{width:19px;height:19px;flex:none}
 .art{width:36px;height:36px;flex:none;border-radius:10px;background:#5b4a8a center/cover}
 .cm{flex:1;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap}
-.cm b{font:600 15px "Google Sans",Roboto,sans-serif;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:.005em}
-.cm span{font:500 12px "Google Sans",Roboto,sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
-.qb{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:transform .15s}
-.qb.t{width:auto;padding:0 13px;border-radius:19px;font:600 13px "Google Sans",Roboto,sans-serif}
+.cm b{font:600 15px GSF,Roboto,sans-serif;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:.005em}
+.cm span{font:500 12px GSF,Roboto,sans-serif;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.qb{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--gb);transition:transform .15s}
+.qb.bare{background:none}
+.qb.t{width:auto;height:36px;padding:0 14px;border-radius:18px;font:600 13.5px GSF,Roboto,sans-serif;color:#fff}
 .qb:active,.tb:active,.cb:active,.lv:active{transform:scale(.9)}
 /* smal remsa runt kameran */
-#slim{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:600 11.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#slim{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:600 11.5px GSF,Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 #slim .sl,#slim .sr{display:flex;align-items:center;gap:4px;overflow:hidden}
 #slim .ic,#slim img.ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
-.eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px}.eq i{width:2.5px;height:11px;background:#c9b6ff;border-radius:1px;transform-origin:50% 100%;animation:eq .5s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.2s}.eq i:nth-child(3){animation-delay:-.35s}
-.eq.off i{animation:none;transform:scaleY(.27)}@keyframes eq{from{transform:scaleY(.27)}to{transform:scaleY(1)}}
+.eq{display:inline-flex;gap:2.5px;align-items:center;height:12px}.eq i{width:3px;height:3px;border-radius:50%;background:#a8c7fa;animation:eq 1s ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.8s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.4s}
+.eq.off i{animation:none;opacity:.5}@keyframes eq{0%,100%{transform:translateY(2px)}50%{transform:translateY(-2px)}}
 body.hid *{animation-play-state:paused!important}
 /* utfällt */
 #exp{padding:16px 18px 16px}
 .row{display:flex;align-items:center;gap:10px}
-.lab{font:600 14px "Google Sans",Roboto,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.lab b{color:#fff}
-.big{font:500 42px/1.05 "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.lab{font:600 14px GSF,Roboto,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.lab b{color:#fff}
+.big{font:500 42px/1.05 GSF,Roboto,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 .big.tx{font-size:24px;margin-top:10px}
-.sub{font:500 13.5px "Google Sans",Roboto,sans-serif;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font:500 13.5px GSF,Roboto,sans-serif;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:12px;overflow:hidden}
 .bar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);border-radius:3px;background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570)}
 .seek{position:relative;height:30px;margin-top:6px;touch-action:none}
 .seek .bar{position:absolute;left:0;right:0;top:12px;margin:0}
 .seek .kn{position:absolute;top:7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4);transform:scale(.0);transition:transform .2s var(--spr)}
 .seek.on .kn,.seek:active .kn{transform:scale(1)}
-.times{display:flex;justify-content:space-between;font:500 11.5px "Google Sans",Roboto,sans-serif;color:var(--dim);font-variant-numeric:tabular-nums}
+.times{display:flex;justify-content:space-between;font:500 11.5px GSF,Roboto,sans-serif;color:var(--dim);font-variant-numeric:tabular-nums}
 .ctr{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:8px}
-.cb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:transform .15s}
-.cb.pri{width:58px;height:58px;background:#d3e3fd}
+.cb{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:none;transition:transform .15s}
+.cb .ic{width:24px;height:24px}
+.cb.pri{width:60px;height:60px;background:var(--gb)}
 .btns{display:flex;gap:8px;margin-top:14px}
-.tb{flex:1;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);font:600 14px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;padding:0 10px;transition:transform .15s}
-.tb.pri{background:#d3e3fd;color:#0b1d3a}
+.tb{flex:1;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:var(--surf);font:600 14px GSF,Roboto,sans-serif;white-space:nowrap;overflow:hidden;padding:0 10px;transition:transform .15s}
+.tb.pri{background:var(--gb);color:#fff}
 .others{display:flex;gap:6px;margin-top:16px;overflow:hidden}
-.oc{flex:1 1 0;height:44px;border-radius:22px;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;background:rgba(255,255,255,.08);font:600 13px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-.oc .ci{width:30px;height:30px;flex:none}.oc .ic{width:16px;height:16px}.oc .art{width:32px;height:32px;border-radius:9px}
+.oc{flex:1 1 0;height:44px;border-radius:22px;display:flex;align-items:center;gap:7px;padding:0 10px 0 11px;background:#16171c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:500 13.5px GSF,Roboto,sans-serif;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.oc .ci{width:20px;height:20px;flex:none;background:none}.oc .ic{width:18px;height:18px}.oc .art{width:24px;height:24px;border-radius:6px;margin-left:-4px}
 /* lampan: ett eget litet hjul med fem lägen */
 .lw{position:relative;height:96px;margin-top:6px;touch-action:none}
 .lw .halo{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.5),rgba(255,190,110,.14) 40%,rgba(255,190,110,0) 66%);pointer-events:none;transition:transform .35s var(--spr),opacity .35s}
 .lw .mk{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,215,154,.7),0 0 24px rgba(255,200,120,.45);pointer-events:none}
-.lv{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:grid;place-items:center;font:600 22px "Google Sans",Roboto,sans-serif;color:rgba(255,255,255,.55);background:rgba(255,255,255,.06);will-change:transform}
+.lv{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;display:grid;place-items:center;font:600 22px GSF,Roboto,sans-serif;color:rgba(255,255,255,.55);background:rgba(255,255,255,.06);will-change:transform}
 .lv.on{background:radial-gradient(circle at 42% 36%,#fffaf0,#ffe1a8 50%,#f3b45f);color:#6b4211}
 .lw.anim .lv{transition:transform .42s var(--spr),opacity .3s}
-.hint{text-align:center;font:500 12px "Google Sans",Roboto,sans-serif;color:rgba(255,236,200,.62);margin-top:2px}
+.hint{text-align:center;font:500 12px GSF,Roboto,sans-serif;color:rgba(255,236,200,.62);margin-top:2px}
 #wash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .45s;background:radial-gradient(140% 70% at 50% 0%,rgba(255,214,150,.38),rgba(255,190,110,.1) 45%,rgba(10,8,4,.45) 100%)}
 /* hålla in: en linjal */
 #dial canvas{position:absolute;left:0;top:0}
-#dial .dl{position:absolute;left:0;right:0;top:9px;text-align:center;font:600 13.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+#dial .dl{position:absolute;left:0;right:0;top:9px;text-align:center;font:600 13.5px GSF,Roboto,sans-serif;font-variant-numeric:tabular-nums}
 /* korta besked */
 #tst{display:flex;align-items:center;gap:10px;padding:0 9px 0 10px}
 #tst .ci{animation:pop .5s var(--spr)}
@@ -90,7 +103,8 @@ body.hid *{animation-play-state:paused!important}
 </head>
 <body>
 <div id="wash"></div>
-<div id="card" data-m="">
+<div id="halo"></div>
+<div id="card" data-m=""><i id="lit"></i>
   <div id="strip" class="L"><div id="row"></div><div id="dots"></div></div>
   <div id="slim" class="L"></div>
   <div id="exp" class="L"></div>
@@ -102,6 +116,7 @@ body.hid *{animation-play-state:paused!important}
 <script>
 (() => {
 const $ = s => document.querySelector(s);
+const halo = document.getElementById('halo');
 const card = $('#card'), row = $('#row'), slimEl = $('#slim'), expEl = $('#exp'), tstEl = $('#tst'), dialEl = $('#dial'), dotsEl = $('#dots'), fx = $('#fx'), g = fx.getContext('2d');
 const B = window.Bridge || { ready() {}, hit() {}, act() {}, lamp() {} };
 const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), two = n => String(n).padStart(2, '0');
@@ -112,22 +127,22 @@ const GEM = [[66, 133, 244], [155, 114, 203], [217, 101, 112]];
 const gem = u => { u = clamp(u, 0, 1) * 2; const i = Math.min(1, Math.floor(u)), f = u - i, a = GEM[i], b = GEM[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const hexRgb = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-const sv = (d, c = '#fff', w = 2) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const sv = (d, c = '#e3e3e3', w = 1.8) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const IC = {
-  timer: sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/>', '#ffe2ba'),
-  alarm: sv('<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M4 5l3-2.5M20 5l-3-2.5"/>', '#ffe2ba'),
-  bolt: '<svg class="ic" viewBox="0 0 24 24" fill="#7af0b8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  timer: sv('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/>', '#e3e3e3'),
+  alarm: sv('<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M4 5l3-2.5M20 5l-3-2.5"/>', '#e3e3e3'),
+  bolt: '<svg class="ic" viewBox="0 0 24 24" fill="#e3e3e3"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
   torch: sv('<path d="M7 3h10v4l-2 4v10H9V11L7 7z"/><path d="M7 7h10M12 14v2"/>', '#ffd79a'),
   power: sv('<path d="M12 3v8M6.4 7a8 8 0 1 0 11.2 0"/>', '#ffd79a', 2.2),
   play: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pause: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
   playD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a" style="width:24px;height:24px"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pauseD: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a" style="width:24px;height:24px"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
   prev: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M18 5.5v13L9 12zM6 5.5h2v13H6z"/></svg>', next: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M6 5.5v13l9-6.5zM16 5.5h2v13h-2z"/></svg>',
-  note: sv('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', '#c9b6ff'),
-  nav: sv('<path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/>', '#8ab4f8', 2.2),
-  cal: sv('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', '#d7aefb'),
+  note: sv('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', '#e3e3e3'),
+  nav: sv('<path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/>', '#e3e3e3', 2.2),
+  cal: sv('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', '#e3e3e3'),
   rec: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f28b82"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="#f28b82" stroke-width="1.6" opacity=".6"/></svg>',
   plug: sv('<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>'),
-  dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', '#8ab4f8'),
+  dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', '#e3e3e3'),
   dot: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#fff"/></svg>'
 };
 // ikoner för korta besked: [ikon, bakgrund]
@@ -138,10 +153,10 @@ const TI = {
   mute: [sv('<path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/>', '#ffb4a8'), 'rgba(255,180,168,.18)'],
   vib: [sv('<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8M1.5 10v4M22.5 10v4"/>'), 'rgba(255,255,255,.12)'],
   bell: [sv('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>'), 'rgba(255,255,255,.12)'],
-  buds: [sv('<path d="M7 4a3.5 3.5 0 0 0-3.5 3.5V11a3 3 0 0 0 6 0V8M7 4a3 3 0 0 1 3 3v8M17 4a3.5 3.5 0 0 1 3.5 3.5V11a3 3 0 0 1-6 0V8M17 4a3 3 0 0 0-3 3v8"/>', '#8ab4f8'), 'rgba(138,180,248,.2)'],
-  shot: [sv('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>', '#8ab4f8'), 'rgba(138,180,248,.2)'],
+  buds: [sv('<path d="M7 4a3.5 3.5 0 0 0-3.5 3.5V11a3 3 0 0 0 6 0V8M7 4a3 3 0 0 1 3 3v8M17 4a3.5 3.5 0 0 1 3.5 3.5V11a3 3 0 0 1-6 0V8M17 4a3 3 0 0 0-3 3v8"/>', '#e3e3e3'), 'rgba(138,180,248,.2)'],
+  shot: [sv('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>', '#e3e3e3'), 'rgba(138,180,248,.2)'],
   rec: [IC.rec, 'rgba(242,139,130,.18)'],
-  moon: [sv('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', '#d7aefb'), 'rgba(215,174,251,.18)'],
+  moon: [sv('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>', '#e3e3e3'), 'rgba(215,174,251,.18)'],
   plane: [sv('<path d="M10.5 21l1.5-1.5V14l8 3v-2.5l-8-5V4.5a1.5 1.5 0 0 0-3 0v5l-8 5V17l8-3v5.5L10.5 21z"/>', '#8ab4f8', 1.7), 'rgba(138,180,248,.18)'],
   leaf: [sv('<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15M5 19l7-7"/>', '#7af0b8'), 'rgba(122,240,184,.18)']
 };
@@ -230,22 +245,25 @@ function layout() {
   layoutAt = performance.now();
   if (N) {
     if (!shown || !G) { // väx ut ur kameran
-      card.classList.add('nt'); const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.style.opacity = 1; card.offsetWidth; card.classList.remove('nt');
+      card.classList.add('nt'); halo.classList.add('nt'); const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); place(halo, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.style.opacity = 1; card.offsetWidth; card.classList.remove('nt'); halo.classList.remove('nt');
       shown = true; if (N.m !== 'slim') emerge(N);
     }
-    card.style.opacity = 1; card.style.transform = ''; place(card, N); card.dataset.m = N.m;
+    card.style.opacity = 1; card.style.transform = ''; place(card, N); place(halo, N); card.dataset.m = N.m;
     if (N.m === 'strip' || N.m === 'dial') { $('#strip').style.width = N.w + 'px'; }
     if (N.m === 'slim') { slimEl.style.width = N.w + 'px'; slimEl.style.height = N.h + 'px'; }
     if (N.m === 'toast') { tstEl.style.width = N.w + 'px'; tstEl.style.height = N.h + 'px'; }
   } else if (shown) { // tillbaka in i kameran
-    shown = false; const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.dataset.m = '';
+    shown = false; const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); place(halo, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.dataset.m = '';
     setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
   }
-  G = N; document.body.classList.toggle('hid', !N);
+  G = N; document.body.classList.toggle('hid', !N); setLit();
   wheelPlace(true);
   const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
   privDots(); upd(); reportHit(); dirty = true; wake();
 }
+function flare() { [card, halo].forEach(e => { e.classList.remove('flare'); void e.offsetWidth; e.classList.add('flare'); }); }
+function setLit() { const it = P(); const v = G && it && it.type === 'musik' && S.media && S.media.playing && G.m !== 'slim' ? .42 : 0;
+  card.style.setProperty('--lit', v); halo.style.setProperty('--lit', v * .8); }
 function reportHit() {
   const r = [];
   if (G) r.push(G.m === 'slim' ? [G.x, G.y - 4, G.w, G.h + 8] : [G.x, G.y, G.w, G.h]);
@@ -260,19 +278,19 @@ function privDots() {
 // ================= INNEHÅLL =================
 function quick(it) {
   if (it.type === 'musik') return `<button class="qb" data-c="mm" aria-label="Spela eller pausa">${it.m.playing ? IC.pause : IC.play}</button>`;
-  if (it.type === 'lampa') return `<button class="qb" data-c="lo" aria-label="Släck">${IC.power}</button>`;
+  if (it.type === 'lampa') return `<button class="qb bare" data-c="lo" aria-label="Släck">${IC.power}</button>`;
   const a = it.l.acts || [], k = kindOf(it.l);
-  if (k === 'rec' && a.length) return `<button class="qb t" data-c="a${Math.max(0, a.findIndex(x => /stopp|stop|avsluta/i.test(x)))}" style="background:rgba(242,139,130,.22);color:#ffd0ca">${esc(a.find(x => /stopp|stop|avsluta/i.test(x)) || a[0])}</button>`;
+  if (k === 'rec' && a.length) return `<button class="qb t" data-c="a${Math.max(0, a.findIndex(x => /stopp|stop|avsluta/i.test(x)))}" style="background:#8c2f28">${esc(a.find(x => /stopp|stop|avsluta/i.test(x)) || a[0])}</button>`;
   return a.length && k !== 'live' ? `<button class="qb t" data-c="a0">${esc(a[0])}</button>` : '';
 }
-const lead = (it, big) => it.type === 'musik' ? `<div class="art" style="${big ? 'width:52px;height:52px;border-radius:13px;' : ''}${it.m.art ? `background-image:url(${it.m.art})` : ''}"></div>` : `<div class="ci" style="background:${rgba(colOf(it), .18)}">${kindOf(it.l || {}) === 'rec' ? '<i class="rec"></i>' : iconOf(it)}</div>`;
+const lead = (it, big) => it.type === 'musik' ? `<div class="art" style="${big ? 'width:52px;height:52px;border-radius:13px;' : ''}${it.m.art ? `background-image:url(${it.m.art})` : ''}"></div>` : `<div class="ci"${it.type === 'lampa' ? ' style="background:#3a2f1e"' : ''}>${kindOf(it.l || {}) === 'rec' ? '<i class="rec"></i>' : iconOf(it)}</div>`;
 const F = (id, f, cls = '') => `data-id="${id}" data-f="${f}" ${cls}`;
 function slot(it, i) {
   return `<div class="slot" data-i="${i}">${lead(it)}<div class="cm"><b ${F(it.id, 'big')}></b><span ${F(it.id, 'sm')}></span></div>${quick(it)}${it.type !== 'lampa' ? `<div class="sbar"><i ${F(it.id, 'frac')}></i></div>` : ''}</div>`;
 }
 function slimHtml(it) {
   let L;
-  if (it.type === 'musik') L = `${it.m.art ? `<img class="ai" src="${it.m.art}" alt="">` : ''}<i class="eq ${it.m.playing ? '' : 'off'}"><i></i><i></i><i></i></i>`;
+  if (it.type === 'musik') L = `${it.m.art ? `<img class="ai" src="${it.m.art}" alt="">` : ''}<i class="eq ${it.m.playing ? '' : 'off'}"><i></i><i></i><i></i><i></i></i>`;
   else if (it.type === 'lampa') L = `<span style="color:#ffd79a;display:flex;gap:3px;align-items:center">${IC.torch}<b ${F(it.id, 'short')}></b></span>`;
   else L = `<span style="color:${rgba(colOf(it), 1)};display:flex;gap:3px;align-items:center">${kindOf(it.l) === 'rec' ? '<i class="rec" style="width:7px;height:7px"></i>' : iconOf(it)}<b ${F(it.id, 'short')}></b></span>`;
   const others = items.filter(k => k.id !== it.id).slice(0, 2).map(k => `<span style="opacity:.8">${iconOf(k)}</span>`).join('');
@@ -284,7 +302,7 @@ function full(it) {
     h = `<div class="row">${lead(it, 1)}<div class="cm" data-c="open" style="cursor:pointer"><b style="font-size:17px">${esc(m.title)}</b><span style="font-size:13px">${esc(m.artist)}</span></div></div>
       <div class="seek" data-seek><div class="bar"><i ${F(it.id, 'frac')}></i></div><i class="kn" data-kn></i></div>
       <div class="times"><span ${F(it.id, 'pos')}></span><span>${m.dur > 0 ? dur(m.dur) : ''}</span></div>
-      <div class="ctr"><button class="cb" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cb pri" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pauseD : IC.playD}</button><button class="cb" data-c="mn" aria-label="Nästa">${IC.next}</button></div>`;
+      <div class="ctr"><button class="cb" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cb pri" data-c="mm" aria-label="Spela eller pausa">${m.playing ? IC.pause : IC.play}</button><button class="cb" data-c="mn" aria-label="Nästa">${IC.next}</button></div>`;
   } else if (it.type === 'lampa') {
     h = `<div class="row">${lead(it)}<div class="cm"><b>Ficklampa</b><span ${F(it.id, 'sm')}></span></div><button class="qb t" data-c="lo" style="background:rgba(255,206,130,.2);color:#ffe0ae;height:38px">Släck</button></div>
       <div class="lw" data-lw><i class="halo"></i><i class="mk"></i>${[1, 2, 3, 4, 5].map(n => `<button class="lv" data-lv="${n}">${n}</button>`).join('')}</div>
@@ -292,8 +310,8 @@ function full(it) {
   } else { const L = it.l, v = vals(it), acts = (L.acts || []).slice(0, 3);
     h = `<div class="row">${lead(it)}<span class="lab"><b>${esc(L.label)}</b>${L.app && L.app !== L.label ? ' · ' + esc(L.app) : ''}</span></div>
       <div class="big ${v.t || L.max > 0 ? '' : 'tx'}" ${F(it.id, 'big')}></div><div class="sub" ${F(it.id, 'sm')}></div>
-      ${v.frac != null && v.k !== 'mote' ? `<div class="bar"><i ${F(it.id, 'frac')} style="${v.k === 'ladd' ? 'background:linear-gradient(90deg,#1f9e6e,#7af0b8)' : v.k === 'timer' ? 'background:#ffe2ba' : ''}"></i></div>` : ''}
-      ${acts.length || L.open ? `<div class="btns">${acts.map((a, i) => `<button class="tb ${i === 0 ? 'pri' : ''}" data-c="a${i}">${esc(a)}</button>`).join('')}${L.open ? '<button class="tb" data-c="open">Öppna</button>' : ''}</div>` : ''}`;
+      ${v.frac != null && v.k !== 'mote' ? `<div class="bar"><i ${F(it.id, 'frac')} style="${v.k === 'ladd' ? 'background:linear-gradient(90deg,#1f9e6e,#7af0b8)' : v.k === 'timer' ? 'background:#a8c7fa' : ''}"></i></div>` : ''}
+      ${acts.length || L.open ? `<div class="btns">${acts.map((a, i) => { const stop = v.k === 'rec' && /stopp|stop|avsluta/i.test(a), pri = v.k === 'rec' ? stop : i === 0; return `<button class="tb ${pri ? 'pri' : ''}" data-c="a${i}"${stop ? ' style="background:#8c2f28"' : ''}>${esc(a)}</button>`; }).join('')}${L.open ? '<button class="tb" data-c="open">Öppna</button>' : ''}</div>` : ''}`;
   }
   const others = items.filter(k => k.id !== it.id);
   if (others.length) h += `<div class="others">${others.slice(0, 3).map(o => `<button class="oc" data-go="${o.id}">${lead(o)}<span ${F(o.id, o.type === 'musik' ? 'big' : 'short')} style="overflow:hidden;text-overflow:ellipsis"></span></button>`).join('')}</div>`;
@@ -350,7 +368,7 @@ function wheelDraw() {
 let dragging = null, seeking = false, clickBlock = 0, idleT = 0;
 const tick = () => B.act('tick', '', 0);
 function poke() { clearTimeout(idleT); if (expanded) idleT = setTimeout(() => setExp(false), 8000); }
-function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) shimmer(); }
+function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) { shimmer(); flare(); } }
 function go(id, dir) {
   if (!id || id === primary) return; primary = id; mini = false; tick();
   layout();
@@ -480,8 +498,8 @@ function drawDial() {
 // ================= KORTA BESKED =================
 function showToast(t) {
   clearTimeout(toastT); toast = t; expanded = false; dial = null;
-  tstEl.innerHTML = `${(() => { const ti = TI[t.icon] || TI.bell; return `<div class="ci" style="background:${ti[1]}">${ti[0]}</div>`; })()}<div class="cm"><b>${esc(t.title)}</b><span>${esc(t.sub)}</span></div>${t.tap && t.img ? '<button class="qb t" data-c="t1">Dela</button>' : ''}${t.img ? `<div class="th" style="background-image:url(${t.img})"></div>` : ''}`;
-  layout(); if (G) emerge(G, TI[t.icon] ? null : null);
+  tstEl.innerHTML = `${(() => { const ti = TI[t.icon] || TI.bell; return `<div class="ci">${ti[0]}</div>`; })()}<div class="cm"><b>${esc(t.title)}</b><span>${esc(t.sub)}</span></div>${t.tap && t.img ? '<button class="qb t" data-c="t1">Dela</button>' : ''}${t.img ? `<div class="th" style="background-image:url(${t.img})"></div>` : ''}`;
+  layout(); if (G) { emerge(G); flare(); }
   toastT = setTimeout(hideToast, clamp(t.ms || 2600, 1200, 6000));
 }
 function hideToast() { if (!toast) return; clearTimeout(toastT); toast = null; layout(); }
@@ -491,7 +509,7 @@ function hideToast() { if (!toast) return; clearTimeout(toastT); toast = null; l
 const PS = []; let dirty = true, running = false, flashEnd = 0;
 function spark(o) { PS.push(Object.assign({ k: 0, d: .7, s: 1.5, vx: 0, vy: 0, c: gem(rnd()), star: rnd() < .3 }, o)); wake(); }
 function emerge(R) { for (let i = 0; i < 26; i++) { const tx = R.x + 16 + rnd() * (R.w - 32), ty = R.y + (rnd() < .5 ? 2 : R.h - 2); spark({ x: CAM.x, y: CAM.y, tx, ty, seek: 1, d: .5 + rnd() * .2, delay: i * .006, arc: (rnd() - .5) * 30 }); } }
-function arrive(it) { if (!G) return; const c = colOf(it); for (let i = 0; i < 18; i++) spark({ x: CAM.x, y: CAM.y, tx: G.x + G.w / 2 + (rnd() - .5) * G.w * .6, ty: G.y + G.h / 2 + (rnd() - .5) * G.h * .5, seek: 1, d: .55, delay: i * .01, c: it.type === 'musik' ? gem(rnd()) : c, arc: (rnd() - .5) * 26 }); }
+function arrive(it) { if (!G) return; flare(); const c = colOf(it); for (let i = 0; i < 18; i++) spark({ x: CAM.x, y: CAM.y, tx: G.x + G.w / 2 + (rnd() - .5) * G.w * .6, ty: G.y + G.h / 2 + (rnd() - .5) * G.h * .5, seek: 1, d: .55, delay: i * .01, c: it.type === 'musik' ? gem(rnd()) : c, arc: (rnd() - .5) * 26 }); }
 function suck(R) { for (let i = 0; i < 20; i++) spark({ x: R.x + rnd() * R.w, y: R.y + rnd() * R.h, tx: CAM.x, ty: CAM.y, seek: 1, d: .42 + rnd() * .15 }); }
 function snapFx(dir) { if (!G) return; const it = P(), c = it ? colOf(it) : null, x = dir > 0 ? G.x + G.w - 14 : G.x + 14; for (let i = 0; i < 12; i++) spark({ x, y: G.y + 10 + rnd() * (G.h - 20), vx: -dir * (1 + rnd() * 2), vy: (rnd() - .5) * 1.2, d: .45, c: it && it.type === 'musik' ? gem(rnd()) : c }); }
 function burst(el, cf) { if (!el) return; const r = el.getBoundingClientRect(); for (let i = 0; i < 14; i++) { const a = rnd() * 6.283; spark({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, d: .45, c: (cf || gem)(rnd()) }); } }

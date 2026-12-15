@@ -90,8 +90,10 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         Hub.listen(onHub)
         try {
             cam.registerTorchCallback(torchCb, handler)
+            cam.registerAvailabilityCallback(camCb, handler)
             findTorch()
         } catch (e: Throwable) { Hub.err("lampa", e) }
+        try { ctx.getSystemService(android.media.AudioManager::class.java).registerAudioRecordingCallback(micCb, handler) } catch (e: Throwable) { }
         setTouch(emptyList())
         handler.postDelayed(tick, 15_000L)
     }
@@ -99,7 +101,8 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     fun detach() {
         Hub.unlisten(onHub)
         handler.removeCallbacksAndMessages(null)
-        try { cam.unregisterTorchCallback(torchCb) } catch (e: Throwable) { }
+        try { cam.unregisterTorchCallback(torchCb); cam.unregisterAvailabilityCallback(camCb) } catch (e: Throwable) { }
+        try { ctx.getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(micCb) } catch (e: Throwable) { }
         try { wm.removeViewImmediate(this) } catch (e: Exception) { }
         attached = false
         web.destroy()
@@ -179,6 +182,19 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         }
     }
 
+    // ---------- kamera eller mikrofon används ----------
+    private val camBusy = HashSet<String>()
+    private val camCb = object : CameraManager.AvailabilityCallback() {
+        override fun onCameraUnavailable(id: String) { camBusy += id; syncCam() }
+        override fun onCameraAvailable(id: String) { camBusy -= id; syncCam() }
+    }
+    private fun syncCam() { val v = camBusy.isNotEmpty(); if (v != Hub.camInUse) { Hub.camInUse = v; schedulePush() } }
+    private val micCb = object : android.media.AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
+            val v = !configs.isNullOrEmpty(); if (v != Hub.micInUse) { Hub.micInUse = v; schedulePush() }
+        }
+    }
+
     private fun readLevel() {
         val id = torchId ?: return
         if (Build.VERSION.SDK_INT >= 33 && torchMax > 1) {
@@ -212,8 +228,14 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     private var artData = ""
     private val iconData = HashMap<String, String>()
 
+    private val homePkg by lazy {
+        try { ctx.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+            android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName ?: "" } catch (e: Throwable) { "" }
+    }
+    /** Stort glaskort på låsskärmen och hemskärmen (där inget annat finns att läsa), smal remsa inne i appar. */
+    private fun big() = locked || Hub.fgPkg == homePkg || Hub.fgPkg.isEmpty()
+
     private fun hidden(): Boolean {
-        if (Hub.style != "aura") return true
         val m = wm.currentWindowMetrics.bounds
         if (m.width() > m.height()) return true
         if (locked && !Hub.cfg.lock) return true
@@ -227,7 +249,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             val hide = hidden()
             if (hide) setTouch(emptyList())
             val o = JSONObject()
-            o.put("locked", locked); o.put("hide", hide)
+            o.put("locked", big()); o.put("hide", hide)
             // kamerahålet och statusraden, i sidans punkter
             val wmx = wm.currentWindowMetrics
             val cut = wmx.windowInsets.displayCutout?.boundingRects?.minByOrNull { it.top }
@@ -267,6 +289,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                 .put("ms", Hub.flashUntil - SystemClock.uptimeMillis()).put("at", Hub.flashUntil))
             Hub.peek?.takeIf { it.key.startsWith("dappri-") }?.let { p ->
                 o.put("toast", JSONObject().put("key", p.key + p.time).put("title", p.title).put("sub", p.text).put("icon", "plug"))
+                handler.postDelayed({ if (Hub.peek === p) { Hub.clearPeeks(); schedulePush() } }, 3200)
             }
             val s = JSONObject.quote(o.toString())
             web.evaluateJavascript("AURA.set($s)", null)

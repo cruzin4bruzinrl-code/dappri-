@@ -16,7 +16,6 @@ import android.view.accessibility.AccessibilityEvent
 /** Håller Droppen-fönstret ovanpå statusraden och söker uppdateringar. */
 class DropService : AccessibilityService() {
 
-    private var overlay: DropOverlay? = null
     private var aura: AuraWindow? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -123,7 +122,6 @@ class DropService : AccessibilityService() {
     private fun syncLock() {
         val km = getSystemService(KeyguardManager::class.java)
         val l = km.isKeyguardLocked
-        overlay?.setLocked(l)
         aura?.setLocked(l)
         handler.removeCallbacks(lockPoll)
         val on = getSystemService(android.os.PowerManager::class.java).isInteractive
@@ -136,18 +134,17 @@ class DropService : AccessibilityService() {
         super.onServiceConnected()
         val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
         Hub.demo = prefs.getBoolean("demo", false)
-        Hub.style = prefs.getString("style", "ink") ?: "ink"
+        Hub.style = "aura"
         Hub.peekOn = prefs.getBoolean("peek", true)
         Hub.theme = prefs.getString("theme", "liquid") ?: "liquid"
         Hub.cfg.load(prefs)
         val wm = getSystemService(WindowManager::class.java)
         try {
-            overlay = DropOverlay(this, wm, this).also { it.attach() }
+            aura = AuraWindow(this, wm).also { it.attach() }
             Hub.serviceUp = true
         } catch (e: Throwable) {
             Hub.err("start", e)
         }
-        try { aura = AuraWindow(this, wm).also { it.attach() } } catch (e: Throwable) { Hub.err("aura", e) }
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
@@ -173,7 +170,7 @@ class DropService : AccessibilityService() {
 
     /** Gömmer droppen när notispanelen är nere, i helskärm och för tangentbordet. */
     private fun checkEnv() {
-        val ov = overlay ?: return
+        val ov = aura ?: return
         val ws = try { windows } catch (e: Exception) { return } ?: return
         val wm = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
         val d = resources.displayMetrics.density
@@ -195,14 +192,12 @@ class DropService : AccessibilityService() {
         if (sb) sawStatusBar = true
         val full = sawStatusBar && !sb && !locked
         Hub.env = "panel=$shade helskärm=$full tangentbord=$ime | $names"
-        ov.setEnv(shade, full, ime)
-        aura?.setEnv(shade, full)
+        ov.setEnv(shade, full)
     }
     override fun onInterrupt() {}
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        overlay?.onConfig()
         aura?.onConfig()
     }
 
@@ -211,8 +206,6 @@ class DropService : AccessibilityService() {
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(battReceiver) } catch (e: Exception) { }
         handler.removeCallbacksAndMessages(null)
-        overlay?.detach()
-        overlay = null
         aura?.detach()
         aura = null
         return super.onUnbind(intent)
@@ -220,8 +213,6 @@ class DropService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        overlay?.detach()
-        overlay = null
         aura?.detach()
         aura = null
         super.onDestroy()

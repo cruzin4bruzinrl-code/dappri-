@@ -45,7 +45,7 @@ adb shell cmd audio set-ringer-mode NORMAL 2>/dev/null || adb shell cmd audio se
 # betalning via en vanlig notis
 adb shell cmd notification post -t "Kortköp" betal "Du betalade 89 kr hos ICA" ; shot 15_betalning 1
 # låsskärm
-adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; shot 16_las 3
+adb shell input keyevent KEYCODE_SLEEP; sleep 2; adb shell input keyevent KEYCODE_WAKEUP; shot 16_las 3; adb shell wm dismiss-keyguard; adb shell input keyevent HOME; shot 16b_hem_efter_las 3
 adb shell input tap $((W/2)) $(px 72); shot 17_las_utfallt 1.5
 # prestanda: hur många bildrutor hackar
 adb shell dumpsys gfxinfo $P reset >/dev/null
@@ -56,5 +56,6 @@ adb shell dumpsys activity processes $P > out/process.txt 2>&1
 adb shell dumpsys meminfo $P > out/meminfo.txt 2>&1
 adb logcat -d > out/logcat.txt
 adb logcat -d -b crash > out/crash.txt
+adb logcat -d -s dappri:I > out/fg.txt
 adb logcat -d | grep -iE "dappri|chromium|AndroidRuntime|FATAL|ANR" | tail -400 > out/dappri_logg.txt
 exit 0

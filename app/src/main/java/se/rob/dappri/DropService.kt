@@ -137,7 +137,7 @@ class DropService : AccessibilityService() {
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = syncLock()
+        override fun onReceive(c: Context, i: Intent) { syncLock(); handler.postDelayed({ try { checkEnv() } catch (e: Throwable) { } }, 500) }
     }
 
     private fun syncLock() {
@@ -190,7 +190,7 @@ class DropService : AccessibilityService() {
             val pkg = event.packageName?.toString() ?: ""
             // Samsungs skärmbildsverktyg: kort besked även utan bildåtkomst
             if (pkg == "com.samsung.android.app.smartcapture") shots?.fallback()
-            if (pkg.isNotEmpty() && pkg != Hub.fgPkg && pkg != packageName && pkg !in OVERLAYS) { Hub.fgPkg = pkg; Hub.changed() }
+            if (pkg.isNotEmpty() && pkg != Hub.fgPkg && pkg != packageName && pkg !in OVERLAYS) { Hub.fgPkg = pkg; android.util.Log.i("dappri", "fg=$pkg (händelse)"); Hub.changed() }
         }
         if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) checkEnv()
     }
@@ -206,13 +206,15 @@ class DropService : AccessibilityService() {
         val wm = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
         val d = resources.displayMetrics.density
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        var shade = false; var sb = false; var ime = false
+        var shade = false; var sb = false; var ime = false; var appPkg: String? = null
         val names = StringBuilder()
         val r = android.graphics.Rect()
         for (w in ws) {
             w.getBoundsInScreen(r)
             when (w.type) {
                 android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> ime = true
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION -> if (appPkg == null && (w.isActive || w.isFocused))
+                    appPkg = try { w.root?.packageName?.toString() } catch (e: Exception) { null }
                 android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> {
                     names.append(w.title ?: "?").append(':').append(r.height()).append(' ')
                     if (r.top <= 0 && r.height() in 1..(80 * d).toInt() && r.width() >= wm.width() * 0.9) sb = true
@@ -221,6 +223,10 @@ class DropService : AccessibilityService() {
             }
         }
         if (sb) sawStatusBar = true
+        // vilken app som faktiskt syns: läses ur fönstren, inte ur händelser som kan utebli
+        if (!appPkg.isNullOrEmpty() && appPkg != packageName && appPkg !in OVERLAYS && appPkg != Hub.fgPkg) {
+            Hub.fgPkg = appPkg; android.util.Log.i("dappri", "fg=$appPkg"); Hub.changed()
+        }
         val full = sawStatusBar && !sb && !locked
         Hub.env = "panel=$shade helskärm=$full tangentbord=$ime | $names"
         ov.setEnv(shade, full)

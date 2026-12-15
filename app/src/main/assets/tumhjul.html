@@ -19,6 +19,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #strip{height:58px;-webkit-mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
 #row{position:absolute;left:0;top:0;height:58px;will-change:transform}
 .slot{position:absolute;top:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 9px 0 10px;will-change:transform,opacity;transform-origin:50% 50%}
+.slot .cm,.slot .qb,.slot .sbar{opacity:calc(1 - var(--a,0)*1.7)}
 .slot .sbar{position:absolute;left:20px;right:20px;bottom:6px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
 .slot .sbar i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570);transition:transform .5s linear}
 #dots{position:absolute;left:0;right:0;top:4px;display:flex;justify-content:center;gap:4px;pointer-events:none}
@@ -37,9 +38,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 /* smal remsa runt kameran */
 #slim{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:600 11.5px "Google Sans",Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 #slim .sl,#slim .sr{display:flex;align-items:center;gap:4px;overflow:hidden}
-#slim .ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
-.eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px}.eq i{width:2.5px;background:#c9b6ff;border-radius:1px;animation:eq .5s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.2s}.eq i:nth-child(3){animation-delay:-.35s}
-.eq.off i{animation:none;height:3px}@keyframes eq{from{height:3px}to{height:11px}}
+#slim .ic,#slim img.ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px}.eq i{width:2.5px;height:11px;background:#c9b6ff;border-radius:1px;transform-origin:50% 100%;animation:eq .5s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.2s}.eq i:nth-child(3){animation-delay:-.35s}
+.eq.off i{animation:none;transform:scaleY(.27)}@keyframes eq{from{transform:scaleY(.27)}to{transform:scaleY(1)}}
+body.hid *{animation-play-state:paused!important}
 /* utfällt */
 #exp{padding:16px 18px 16px}
 .row{display:flex;align-items:center;gap:10px}
@@ -60,9 +62,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 .btns{display:flex;gap:8px;margin-top:14px}
 .tb{flex:1;height:42px;border-radius:21px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);font:600 14px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;padding:0 10px;transition:transform .15s}
 .tb.pri{background:#d3e3fd;color:#0b1d3a}
-.others{display:flex;gap:8px;margin-top:16px;overflow:hidden}
-.oc{flex:1;height:44px;border-radius:22px;display:flex;align-items:center;gap:7px;padding:0 12px 0 6px;background:rgba(255,255,255,.08);font:600 13px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
-.oc .ci{width:32px;height:32px}.oc .ic{width:16px;height:16px}.oc .art{width:32px;height:32px;border-radius:9px}
+.others{display:flex;gap:6px;margin-top:16px;overflow:hidden}
+.oc{flex:1 1 0;height:44px;border-radius:22px;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;background:rgba(255,255,255,.08);font:600 13px "Google Sans",Roboto,sans-serif;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.oc .ci{width:30px;height:30px;flex:none}.oc .ic{width:16px;height:16px}.oc .art{width:32px;height:32px;border-radius:9px}
 /* lampan: ett eget litet hjul med fem lägen */
 .lw{position:relative;height:96px;margin-top:6px;touch-action:none}
 .lw .halo{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,150,.5),rgba(255,190,110,.14) 40%,rgba(255,190,110,0) 66%);pointer-events:none;transition:transform .35s var(--spr),opacity .35s}
@@ -164,14 +166,16 @@ function vals(it) {
   let big = t ?? (l.max > 0 ? Math.round(frac * 100) + ' %' : l.title), sm = (t || l.max > 0) ? (l.title && l.title !== big ? l.title : l.label) : (l.text || l.label);
   let short = t || (frac != null ? Math.round(frac * 100) + '%' : '');
   if (k === 'mote') { const m = Math.ceil((l.when - now) / 60000); big = l.title; sm = (m > 0 ? 'om ' + m + ' min' : 'nu') + (l.text ? ' · ' + l.text : ''); short = m > 0 ? m + ' min' : 'nu'; }
-  if (k === 'nav') { big = l.title; sm = l.text; frac = null; short = (l.title || '').split(' ')[0]; }
+  if (k === 'nav') { big = l.title; sm = l.text; frac = null; const m = /(\d+[,.]?\d*)\s?(km|m)\b/i.exec((l.title || '') + ' ' + (l.text || '')); short = m ? m[1] + ' ' + m[2] : (l.title || '').slice(0, 9); }
+  if (k === 'live' && !short) short = (l.app || l.title || '').slice(0, 9);
   if (k === 'ladd') { big = l.max > 0 ? Math.round(frac * 100) + ' %' : l.text; sm = l.title; }
   return { big, sm, short, frac, k, t, c: l.accent ? hexRgb(l.accent) : [255, 255, 255] };
 }
 const iconOf = it => {
   if (it.type === 'musik') return IC.note; if (it.type === 'lampa') return IC.torch;
-  const k = kindOf(it.l); if (IC[k]) return IC[k]; if (k === 'mote') return IC.cal;
-  return it.l.icon ? `<img src="${it.l.icon}" alt="">` : IC.dot;
+  const k = kindOf(it.l), map = { timer: IC.timer, alarm: IC.alarm, nav: IC.nav, ladd: IC.bolt, mote: IC.cal, rec: IC.rec, dl: IC.dl };
+  if (map[k]) return map[k];
+  return it.l.icon ? `<img class="ic" src="${it.l.icon}" alt="">` : IC.dot;
 };
 const colOf = it => vals(it).c;
 const P = () => items.find(i => i.id === primary);
@@ -237,7 +241,7 @@ function layout() {
     shown = false; const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.dataset.m = '';
     setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
   }
-  G = N;
+  G = N; document.body.classList.toggle('hid', !N);
   wheelPlace(true);
   const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
   privDots(); upd(); reportHit(); dirty = true; wake();
@@ -299,7 +303,7 @@ let lwF = 3; // lampans hjul, flytande läge
 function buildAll() {
   const it = P();
   row.innerHTML = items.map(slot).join('');
-  dotsEl.innerHTML = items.length > 1 ? items.map(i => `<i data-d="${i.id}"></i>`).join('') : '';
+  dotsEl.innerHTML = items.length > 7 ? '<span data-cnt style="font:600 9.5px Roboto,sans-serif;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums"></span>' : items.length > 1 ? items.map(i => `<i data-d="${i.id}"></i>`).join('') : '';
   slimEl.innerHTML = it ? slimHtml(it) : '';
   expEl.innerHTML = it ? full(it) : '';
   if (it && it.type === 'lampa') { lwF = S.lamp.lvl; lampWheel(false); bindLamp(); }
@@ -328,6 +332,7 @@ function wheelPlace(snap) {
   wheel.t = i; if (snap === true && !dragging) { if (Math.abs(wheel.v - i) > 1.5 || !shown) wheel.v = i; }
   wake();
   dotsEl.querySelectorAll('i').forEach(d => d.classList.toggle('on', d.dataset.d === primary));
+  const cn = dotsEl.querySelector('[data-cnt]'); if (cn) cn.textContent = `${i + 1} / ${n}`;
 }
 function wheelDraw() {
   const sw = SW(), w = sw + 52, slots = row.children;
@@ -336,7 +341,7 @@ function wheelDraw() {
     const x = w / 2 - sw / 2 + d * sw - Math.sign(d) * a * 18; // grannarna ligger lite närmare, som på ett hjul
     s.style.width = sw + 'px';
     s.style.transform = `translateX(${x.toFixed(1)}px) scale(${(1 - a * .14).toFixed(3)})`;
-    s.style.opacity = (1 - a * .62).toFixed(3);
+    s.style.opacity = (1 - a * .5).toFixed(3); s.style.setProperty('--a', a.toFixed(3));
     const c = Math.abs(d) < .5; if (s._c !== c) { s._c = c; s.style.pointerEvents = c ? 'auto' : 'none'; }
   }
 }
@@ -494,15 +499,15 @@ function lampOffFx() { for (let i = 0; i < 30; i++) { const a = rnd() * 6.283, R
 function shimmer() { if (!G) return; const y = G.y + G.h; for (let i = 0; i < 16; i++) spark({ x: G.x + 20 + rnd() * (G.w - 40), y: y - 1, vx: (rnd() - .5) * .6, vy: .3 + rnd() * .5, d: .6, s: 1.2 }); }
 const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
 function wake() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
-let last = performance.now();
+let last = performance.now(), wasFlash = false;
 function frame(now) {
   const dt = Math.min(.04, (now - last) / 1000); last = now;
   // hjulet glider med fjäder till rätt plats
   let moving = false;
   if (!dragging || dragging.axis !== 'x') { const k = 230, z = 2 * .82 * Math.sqrt(k); wheel.vel += (-(wheel.v - wheel.t) * k - wheel.vel * z) * dt; wheel.v += wheel.vel * dt; moving = Math.abs(wheel.vel) > .002 || Math.abs(wheel.v - wheel.t) > .001; if (!moving) wheel.v = wheel.t; }
   wheelDraw();
-  const flashing = S.flash && now < flashEnd;
-  if (PS.length || dirty || flashing) {
+  const flashing = S.flash && now < flashEnd, clearFlash = wasFlash && !flashing; wasFlash = flashing;
+  if (PS.length || dirty || flashing || clearFlash) {
     g.clearRect(0, 0, W, H); dirty = false;
     if (!S.hide) {
       if (flashing) { const c = hexRgb(S.flash.color), a = .55 + .45 * Math.sin(now / 160); for (let i = 0; i < 48; i++) { const u = i / 48, on = u < (S.flash.frac ?? 1), an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(on ? c : [255, 255, 255], on ? a : .12); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, on ? 1.7 : 1, 0, 6.283); g.fill(); } }
@@ -515,7 +520,6 @@ function frame(now) {
       if (s.star) { const z = s.s * 2.2; g.beginPath(); g.moveTo(x, y - z); g.quadraticCurveTo(x, y, x + z, y); g.quadraticCurveTo(x, y, x, y + z); g.quadraticCurveTo(x, y, x - z, y); g.quadraticCurveTo(x, y, x, y - z); g.fill(); }
       else g.fillRect(x - s.s, y - s.s, s.s * 2, s.s * 2); }
     g.restore(); if (PS.length > 300) PS.length = 300;
-    if (!PS.length && !flashing) dirty = true; // rita en sista gång utan partiklar
   }
   if (moving || PS.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
 }

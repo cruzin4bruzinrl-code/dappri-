@@ -153,6 +153,7 @@ function kindOf(l) {
 function liveVals(l) {
   const now = Date.now(); let t = null, frac = null;
   if (l.chrono) t = dur(l.down ? l.when - now : now - l.when);
+  if (!t && l.tstr) t = l.tstr;
   if (l.max > 0) frac = clamp(l.prog / l.max, 0, 1);
   else if (l.chrono && l.down) frac = clamp((l.when - now) / Math.max(1000, l.when - l.first), 0, 1);
   const k = kindOf(l);

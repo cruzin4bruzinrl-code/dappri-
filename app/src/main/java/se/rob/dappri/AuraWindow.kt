@@ -310,7 +310,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                 val lo = JSONObject()
                 lo.put("key", l.key); lo.put("label", l.label); lo.put("title", l.title); lo.put("text", l.text)
                 lo.put("app", if (l.pkg == ctx.packageName) "" else appName(l.pkg)); lo.put("open", l.intent != null || l.pkg != ctx.packageName); lo.put("when", l.whenMs); lo.put("first", l.firstSeen)
-                lo.put("chrono", l.chrono); lo.put("down", l.countDown); lo.put("prog", l.progress); lo.put("max", l.progressMax)
+                lo.put("chrono", l.chrono); l.tstr?.let { lo.put("tstr", it) }; lo.put("down", l.countDown); lo.put("prog", l.progress); lo.put("max", l.progressMax)
                 lo.put("accent", l.accent and 0xFFFFFF)
                 lo.put("acts", JSONArray(l.actions.filter { !it.input && it.title.isNotBlank() }.map { it.title }))
                 lo.put("icon", iconFor(l))

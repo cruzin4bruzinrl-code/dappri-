@@ -200,6 +200,7 @@ class MainActivity : Activity() {
 
     private fun handleIntent(i: Intent?) {
         when (i?.action) {
+            "se.rob.dappri.DEMO" -> { val on = i.getBooleanExtra("on", true); getSharedPreferences("dappri", MODE_PRIVATE).edit().putBoolean("demo", on).apply(); Hub.demo = on; Hub.changed(); finish() }
             Updater.ACTION_UPDATE -> checkUpdate(install = true)
             Updater.ACTION_STATUS -> {
                 when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {

@@ -48,6 +48,8 @@ class LiveInfo(
     val actions: List<Act> = emptyList(),
     val firstSeen: Long = System.currentTimeMillis(),
 ) {
+    /** Tid som appen själv visar i notisen (t.ex. Samsungs stoppur), när den inte skickar en kronometer. */
+    var tstr: String? = null
     /** Andel kvar (1 → 0) för nedräkning, eller förlopp (0 → 1). */
     fun level(): Float? {
         if (progressMax > 0) return (progress.toFloat() / progressMax).coerceIn(0f, 1f)

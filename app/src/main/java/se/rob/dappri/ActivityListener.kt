@@ -264,12 +264,36 @@ class ActivityListener : NotificationListenerService() {
         else 0xFFC4B5FD.toInt()
 
         val seenAt = Hub.lives[sbn.key]?.firstSeen ?: System.currentTimeMillis()
+        // Samsungs klocka skickar ingen kronometer: läs tiden ur notisens egen vy
+        var whenMs = n.`when`; var ch = chrono; var down = countDown; var tstr: String? = null
+        if (!chrono && pkg in CLOCKS) readClock(n)?.let { r -> if (r.first != null) { whenMs = r.first!!; ch = true; down = r.second } else tstr = r.third }
         Hub.lives.remove(sbn.key) // flytta sist = senast
         Hub.lives[sbn.key] = LiveInfo(
-            sbn.key, pkg, label, title, text, n.`when`, chrono, countDown,
+            sbn.key, pkg, label, title, text, whenMs, ch, down,
             pVal, pMax, n.contentIntent, n.smallIcon, accent, actsOf(n), seenAt,
-        )
+        ).also { it.tstr = tstr }
     }
+
+    /** Bygger upp notisens egen vy och letar efter en kronometer eller en tid i text. (when, nedräkning, tidstext) */
+    private fun readClock(n: Notification): Triple<Long?, Boolean, String?>? = try {
+        val rv = n.bigContentView ?: n.contentView ?: n.headsUpContentView
+        if (rv == null) null else {
+            val root = rv.apply(this, android.widget.FrameLayout(this))
+            var res: Triple<Long?, Boolean, String?>? = null
+            val timeRx = Regex("^\\d{1,2}:\\d{2}([:,.]\\d{2})?$")
+            fun walk(v: android.view.View) {
+                if (res?.first != null) return
+                if (v is android.widget.Chronometer) {
+                    val base = v.base; val now = SystemClock.elapsedRealtime(); val wall = System.currentTimeMillis()
+                    val down = v.isCountDown
+                    res = Triple(if (down) wall + (base - now) else wall - (now - base), down, null); return
+                }
+                if (v is android.widget.TextView && res == null) { val t = v.text?.toString()?.trim() ?: ""; if (timeRx.matches(t)) res = Triple(null, false, t) }
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(root); res
+        }
+    } catch (e: Throwable) { null }
 
     /** Lägg vanliga notiser i dapprins notislista. */
     private fun toInbox(sbn: StatusBarNotification) {

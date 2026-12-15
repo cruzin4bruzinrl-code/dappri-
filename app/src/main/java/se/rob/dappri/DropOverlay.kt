@@ -419,7 +419,33 @@ class DropOverlay(
 
     private val onHub: () -> Unit = { try { refresh() } catch (e: Throwable) { Hub.err("refresh", e) } }
 
+    // ---------- kamera och mikrofon används ----------
+    private val camBusy = HashSet<String>()
+    private var torchOn = false
+    private val camCb = object : android.hardware.camera2.CameraManager.AvailabilityCallback() {
+        override fun onCameraUnavailable(id: String) { camBusy += id; syncCam() }
+        override fun onCameraAvailable(id: String) { camBusy -= id; syncCam() }
+    }
+    private val torchCb = object : android.hardware.camera2.CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(id: String, on: Boolean) { torchOn = on; syncCam() }
+    }
+    private fun syncCam() {
+        val v = camBusy.isNotEmpty() && !torchOn
+        if (v != Hub.camInUse) { Hub.camInUse = v; post { content.invalidate() } }
+    }
+    private val micCb = object : android.media.AudioManager.AudioRecordingCallback() {
+        override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
+            val v = !configs.isNullOrEmpty()
+            if (v != Hub.micInUse) { Hub.micInUse = v; content.invalidate() }
+        }
+    }
+
     fun attach() {
+        try {
+            val cm = context.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            cm.registerAvailabilityCallback(camCb, handler); cm.registerTorchCallback(torchCb, handler)
+            context.getSystemService(android.media.AudioManager::class.java).registerAudioRecordingCallback(micCb, handler)
+        } catch (e: Throwable) { Hub.err("kamera/mik", e) }
         measureScreen()
         placeHole()
         blobs.forEach { it.snapAll() }
@@ -429,7 +455,14 @@ class DropOverlay(
         refresh()
     }
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun detach() {
+        try {
+            val cm = context.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            cm.unregisterAvailabilityCallback(camCb); cm.unregisterTorchCallback(torchCb)
+            context.getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(micCb)
+        } catch (e: Throwable) { }
         Hub.unlisten(onHub)
         try { wm.removeCrossWindowBlurEnabledListener(blurListener) } catch (e: Throwable) { }
         Choreographer.getInstance().removeFrameCallback(frame)
@@ -546,6 +579,7 @@ class DropOverlay(
         lastStyle = style
         lightUi = calcLight()
         if (next != mode) {
+            if (style == "aura" && mode == Mode.HIDDEN && next != Mode.HIDDEN && (locked || next == Mode.OPEN || next == Mode.PEEK)) auraIntro = SystemClock.uptimeMillis()
             mode = next; fade.snap(0f)
             if (mode == Mode.COMPACT || mode == Mode.SPLIT) scheduleTuck() else tucked = false
         }
@@ -608,6 +642,7 @@ class DropOverlay(
             "clock" -> layoutClock()
             "corner" -> layoutCorner()
             "bar" -> layoutBar()
+            "aura" -> layoutAura()
             else -> layoutInk()
         }
         if (leftSide() && (style == "edge" || style == "corner")) mirror()
@@ -674,6 +709,161 @@ class DropOverlay(
     private fun islandL() = dp(118f) * sc * wf
     private fun badgeRoom() = if (Hub.unreadList().isNotEmpty() && acts() > 0) dp(30f) else 0f
     private fun islandR(split: Boolean) = (if (split) dp(100f) else dp(44f)) * sc * wf + badgeRoom()
+
+    // ---------- Aura ----------
+    /** På låsskärmen: glaskort under statusraden. I appar: smal remsa runt kameran, inget över innehållet. */
+    private val auraBig get() = locked
+    private fun auraTop() = max(sbH, cy + hr + dp(4f)) + dp(8f)
+    private var auraIntro = 0L
+    private val auraPath = Path()
+    private val auraPm = android.graphics.PathMeasure()
+    private val auraSeg = Path()
+
+    private fun layoutAura() {
+        val top = auraTop()
+        when (mode) {
+            Mode.HIDDEN -> layoutInk()
+            Mode.COMPACT, Mode.SPLIT -> {
+                if (!auraBig) { layoutInk(); return }
+                val w = dp(214f) * sc * wf; val h = dp(52f) * sc
+                a.set(cx - w / 2 + ox, top + oy, w, h, h / 2)
+                if (mode == Mode.SPLIT) { val s = dp(40f) * sc; b.set(cx + w / 2 + dp(10f) + ox, top + oy + (h - s) / 2, s, s, s / 2) }
+                else b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
+                neck.set(cx - dp(11f), cy, dp(22f), top + oy + dp(16f) - cy, dp(11f))
+                a.feel(300f, 0.6f); b.feel(260f, 0.5f)
+            }
+            Mode.OPEN, Mode.PEEK -> {
+                val h = openH()
+                a.set(dp(12f), top, screenW - dp(24f), h, dp(30f))
+                b.set(cx - hr, cy - hr, hr * 2, hr * 2, hr)
+                neck.set(cx - dp(11f), cy, dp(22f), top + dp(18f) - cy, dp(11f))
+                a.feel(260f, 0.68f); b.feel(300f, 0.6f)
+            }
+        }
+    }
+
+    /** Geminis färger längs ringen: blå, lila, rosa. */
+    private fun gemC(u: Float): Int {
+        val t = u.coerceIn(0f, 1f) * 2f
+        val (c0, c1) = if (t < 1f) 0xFF4285F4.toInt() to 0xFF9B72CB.toInt() else 0xFF9B72CB.toInt() to 0xFFD96570.toInt()
+        val f = if (t < 1f) t else t - 1f
+        return Color.rgb((Color.red(c0) + (Color.red(c1) - Color.red(c0)) * f).toInt(), (Color.green(c0) + (Color.green(c1) - Color.green(c0)) * f).toInt(),
+            (Color.blue(c0) + (Color.blue(c1) - Color.blue(c0)) * f).toInt())
+    }
+
+    /** Ringen runt kameran visar läget: tid kvar, förlopp, laddning. Färgade besked tänder hela ringen. */
+    private fun auraRing(c: Canvas, al: Float) {
+        val m = Hub.currentMedia(); val l = Hub.currentLives().lastOrNull()
+        var frac = 1f; var col: Int? = null; var amp = 0.85f
+        when {
+            Hub.flashing() -> { col = Hub.flashColor; frac = Hub.flashFrac; amp = 1f }
+            (mode == Mode.OPEN && !openIsMedia && l != null) || (m == null && l != null) -> { frac = l.level() ?: 1f; col = l.accent }
+            m != null -> frac = if (m.durationMs > 0) (m.position().toFloat() / m.durationMs).coerceIn(0f, 1f) else 1f
+            else -> return
+        }
+        val n = 48; val rr = dp(21f)
+        for (i in 0 until n) {
+            val u = i / n.toFloat(); val ang = (-Math.PI / 2 + u * Math.PI * 2).toFloat(); val on = u < frac
+            val base = if (on) (col ?: gemC(u)) else Color.WHITE
+            fill.color = Color.argb(((if (on) amp else 0.12f) * 255 * al).toInt(), Color.red(base), Color.green(base), Color.blue(base))
+            c.drawCircle(cx + kotlin.math.cos(ang) * rr, cy + kotlin.math.sin(ang) * rr, if (on) dp(1.5f) else dp(1f), fill)
+        }
+    }
+
+    /** Prickar bredvid kameran när kamera (grön) eller mikrofon (orange) används. */
+    private fun auraPriv(c: Canvas) {
+        if (!Hub.cfg.priv || (!Hub.camInUse && !Hub.micInUse)) return
+        var x = if ((mode == Mode.COMPACT || mode == Mode.SPLIT) && !auraBig) a.rect(tmp).right + dp(8f) else cx + dp(32f)
+        for ((on, col) in listOf(Hub.camInUse to 0xFF81C995.toInt(), Hub.micInUse to 0xFFFDBA74.toInt())) {
+            if (!on) continue
+            fill.color = col; c.drawCircle(x, cy, dp(3.2f), fill); x += dp(9f)
+        }
+    }
+
+    /** Ett Gemini-band ritar upp kortets kant när dappri dyker upp. */
+    private fun auraRibbon(c: Canvas) {
+        val t = (SystemClock.uptimeMillis() - auraIntro) / 1000f
+        if (t > 1.1f || auraIntro == 0L) return
+        val r = a.targetRect(tmp)
+        if (r.width() < dp(20f)) return
+        val rad = min(a.r.target, min(r.width(), r.height()) / 2f)
+        auraPath.reset(); auraPath.addRoundRect(r, rad, rad, Path.Direction.CW)
+        auraPm.setPath(auraPath, true)
+        val len = auraPm.length
+        val start = r.width() / 2f - rad // mitten upptill räknat från där vägen börjar
+        val f = ease(((t - 0.1f) / 0.6f))
+        val half = len / 2f * f
+        val alpha = if (t < 0.85f) 1f else 1f - (t - 0.85f) / 0.25f
+        fill.style = Paint.Style.STROKE; fill.strokeCap = Paint.Cap.ROUND
+        fill.shader = android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom, intArrayOf(0xFF4285F4.toInt(), 0xFF9B72CB.toInt(), 0xFFD96570.toInt()), null, Shader.TileMode.CLAMP)
+        for ((w, k) in listOf(dp(7f) to 0.18f, dp(2.4f) to 1f)) {
+            fill.strokeWidth = w; fill.alpha = (255 * k * alpha).toInt().coerceIn(0, 255)
+            auraSeg.reset()
+            // medurs från mitten upptill
+            seg(start, start + half, len)
+            // moturs från mitten upptill
+            seg(start - half, start, len)
+            c.drawPath(auraSeg, fill)
+        }
+        fill.shader = null; fill.style = Paint.Style.FILL; fill.alpha = 255
+        if (t < 0.3f) { // stjärnan föds i kameran
+            val s = dp(9f) * ease(t / 0.25f); star(c, cx, cy + dp(18f) * ease(t / 0.3f), s, alpha)
+        }
+    }
+
+    private fun seg(from: Float, to: Float, len: Float) {
+        var a0 = from; var b0 = to
+        while (a0 < 0f) { a0 += len; b0 += len }
+        if (b0 <= len) auraPm.getSegment(a0, b0, auraSeg, true)
+        else { auraPm.getSegment(a0, len, auraSeg, true); auraPm.getSegment(0f, b0 - len, auraSeg, true) }
+    }
+
+    /** Geminis fyrspetsiga stjärna. */
+    private fun star(c: Canvas, x: Float, y: Float, s: Float, al: Float) {
+        if (s < 0.5f) return
+        path.reset()
+        for (i in 0 until 4) {
+            val an = i * Math.PI.toFloat() / 2f; val an2 = an + Math.PI.toFloat() / 2f
+            val px = x + kotlin.math.cos(an) * s; val py = y + kotlin.math.sin(an) * s
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            path.quadTo(x, y, x + kotlin.math.cos(an2) * s, y + kotlin.math.sin(an2) * s)
+        }
+        path.close()
+        fill.shader = android.graphics.LinearGradient(x - s, y - s, x + s, y + s, intArrayOf(0xFF4285F4.toInt(), 0xFF9B72CB.toInt(), 0xFFD96570.toInt()), null, Shader.TileMode.CLAMP)
+        fill.alpha = (255 * al).toInt().coerceIn(0, 255)
+        c.drawPath(path, fill)
+        fill.shader = null; fill.alpha = 255
+    }
+
+    /** Aura hopfälld på låsskärmen: ikon, stor text, liten text och en knapp. */
+    private fun auraChip(c: Canvas, r: RectF, m: MediaInfo?, l: LiveInfo?, al: Float) {
+        if (r.width() < dp(80f)) return
+        val s = dp(34f) * sc; val icx = r.left + dp(9f) + s / 2; val cyy = r.centerY()
+        var right = r.right - dp(12f)
+        val tx = icx + s / 2 + dp(10f)
+        if (m != null) {
+            art(c, m.art, RectF(icx - s / 2, cyy - s / 2, icx + s / 2, cyy + s / 2), dp(10f), m.accent, al)
+            val br = dp(18f)
+            circleBtn(c, btnPlay, right - br + dp(4f), cyy, br, fadeC(0x24FFFFFF, al))
+            playGlyph(c, right - br + dp(4f), cyy, br * 0.42f, m.playing, fadeC(Color.WHITE, al))
+            right -= br * 2 + dp(4f)
+            text(c, m.title, tx, cyy - sp(1.5f), 14.5f, Color.WHITE, bold, right - tx, al)
+            text(c, m.artist, tx, cyy + sp(14f), 12f, 0xA6FFFFFF.toInt(), regular, right - tx, al)
+        } else if (l != null) {
+            btnPlay.setEmpty()
+            fill.color = fadeC(l.accent, al * 0.22f); c.drawCircle(icx, cyy, s / 2, fill)
+            liveGlyph(c, l, icx, cyy, s * 0.55f, fadeC(l.accent, al))
+            val f = l.fraction()
+            val big = l.timeText() ?: f?.let { "${(it * 100).toInt()} %" } ?: l.title
+            val small = when {
+                l.label == "Möte" -> l.title
+                l.timeText() != null || f != null -> l.title.takeIf { it.isNotBlank() && it != big } ?: l.label
+                else -> l.text.ifBlank { l.label }
+            }
+            text(c, big, tx, cyy - sp(1.5f), 15f, Color.WHITE, bold, right - tx, al)
+            text(c, small, tx, cyy + sp(14f), 12f, 0xA6FFFFFF.toInt(), regular, right - tx, al)
+        }
+    }
 
     private fun layoutInk() {
         val bh = bandH
@@ -1104,7 +1294,8 @@ class DropOverlay(
 
     private fun scheduleTick() {
         removeCallbacks(tick)
-        if (mode == Mode.HIDDEN || running) return
+        if (running) return
+        if (mode == Mode.HIDDEN) { if (style == "aura" && Hub.flashing()) postDelayed(tick, 33); return }
         val m = Hub.currentMedia()
         val collapsed = mode == Mode.COMPACT || mode == Mode.SPLIT
         val bars = m?.playing == true && collapsed
@@ -1112,7 +1303,9 @@ class DropOverlay(
         val clock = (m?.playing == true) || Hub.currentLives().any { it.chrono } || style == "clock"
         val cardAnim = (mode == Mode.OPEN && (m?.playing == true || Hub.currentLives().any { it.level() != null })) ||
             (mode == Mode.PEEK && Hub.peek?.call == true)
+        val auraAnim = style == "aura" && (SystemClock.uptimeMillis() - auraIntro < 1200 || Hub.flashing())
         when {
+            auraAnim -> postDelayed(tick, 16)
             bars || animated || cardAnim -> postDelayed(tick, 33)
             clock -> postDelayed(tick, 500)
         }
@@ -1144,6 +1337,14 @@ class DropOverlay(
 
     private fun drawContent(c: Canvas) {
         val al = fade.value.coerceIn(0f, 1f)
+        if (style == "aura") {
+            syncOffset()
+            c.save(); c.translate(-winX.toFloat(), -winY.toFloat())
+            auraPriv(c)
+            if (mode != Mode.HIDDEN && (auraBig || mode == Mode.OPEN || mode == Mode.PEEK)) { auraRibbon(c); auraRing(c, max(al, if (Hub.flashing()) 1f else 0f)) }
+            else if (Hub.flashing()) auraRing(c, 1f)
+            c.restore()
+        }
         if (al < 0.02f || mode == Mode.HIDDEN) return
         syncOffset()
         c.translate(-winX.toFloat(), -winY.toFloat())
@@ -1213,6 +1414,10 @@ class DropOverlay(
                 if (!compact && live != null) satellite(c, rB, live, al)
             }
             "bar" -> barLine(c, media, live, al)
+            "aura" -> if (!auraBig) bandChip(c, rA, m1, l1, if (compact) null else live, al) else {
+                auraChip(c, rA, m1, l1, al)
+                if (!compact && live != null) liveGlyph(c, live, rB.centerX(), rB.centerY(), rB.height() * 0.46f, fadeC(live.accent, al))
+            }
             else -> bandChip(c, rA, m1, l1, if (compact) null else live, al)
         }
     }
@@ -2477,7 +2682,7 @@ class DropOverlay(
         setMode(collapsedMode())
     }
 
-    private val topStyle get() = style == "ink" || style == "halo" || style == "pearls"
+    private val topStyle get() = style == "ink" || style == "halo" || style == "pearls" || style == "aura"
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -2733,6 +2938,7 @@ class DropOverlay(
             }
             Mode.COMPACT -> {
                 if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
+                if (auraPlayHit(x, y)) return
                 if (inboxOnly() || badgeHit(x, y)) { openInbox = true; hap(HapticFeedbackConstants.CONTEXT_CLICK); setMode(Mode.OPEN); return }
                 openInbox = false
                 openIsMedia = primaryIsMedia()
@@ -2743,8 +2949,9 @@ class DropOverlay(
                 if (tucked) { tucked = false; applyTargets(); kick(); scheduleTuck(); return }
                 if (badgeHit(x, y)) { openInbox = true; hap(HapticFeedbackConstants.CONTEXT_CLICK); setMode(Mode.OPEN); return }
                 openInbox = false
+                if (auraPlayHit(x, y)) return
                 when {
-                    style == "ink" -> { openIsMedia = x < cx; setMode(Mode.OPEN) }
+                    style == "ink" || (style == "aura" && !auraBig) -> { openIsMedia = x < cx; setMode(Mode.OPEN) }
                     style == "tide" -> { openIsMedia = x < screenW / 2f; setMode(Mode.OPEN) }
                     style == "bar" -> { openIsMedia = x < screenW / 2f; setMode(Mode.OPEN) }
                     style == "clock" -> { openIsMedia = x < rA.centerX(); setMode(Mode.OPEN) }
@@ -2782,6 +2989,16 @@ class DropOverlay(
             }
             Mode.HIDDEN -> {}
         }
+    }
+
+    /** Aura på låsskärmen: spela/pausa direkt på det hopfällda kortet. */
+    private fun auraPlayHit(x: Float, y: Float): Boolean {
+        if (style != "aura" || !auraBig || btnPlay.isEmpty) return false
+        if (!RectF(btnPlay).apply { inset(-dp(8f), -dp(8f)) }.contains(x, y)) return false
+        val m = Hub.currentMedia() ?: return false
+        val tc = m.controller?.transportControls
+        if (tc == null) Hub.toggleDemoPlay() else if (m.playing) tc.pause() else tc.play()
+        squish(); return true
     }
 
     private fun launchPrimary() {

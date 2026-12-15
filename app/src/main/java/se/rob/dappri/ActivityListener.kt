@@ -18,6 +18,10 @@ import android.service.notification.StatusBarNotification
 class ActivityListener : NotificationListenerService() {
 
     companion object {
+        /** Skärminspelning: blir en pågående aktivitet i Aura, aldrig en notis. */
+        val RECORDERS = setOf("com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
+        private val PAY_WORD = Regex("(?i)(köp|betal|kortköp|swish|purchase|payment|paid|transaktion)")
+        private val PAY_SUM = Regex("(?i)\\d+([.,]\\d{1,2})?\\s?(kr|sek)\\b")
         /** System och skärminspelning ska aldrig bli droppar. */
         val IGNORE = setOf(
             "android", "com.android.systemui", "com.samsung.android.app.smartcapture",
@@ -125,6 +129,7 @@ class ActivityListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         consider(sbn)
+        try { maybePayment(sbn) } catch (e: Exception) { }
         try { toInbox(sbn) } catch (e: Exception) { Hub.err("inbox", e) }
         try { maybePeek(sbn) } catch (e: Exception) { Hub.err("peek", e) }
         Hub.changed()
@@ -191,8 +196,26 @@ class ActivityListener : NotificationListenerService() {
         ))
     }
 
+    /** Betalning: ringen runt kameran lyser grönt en stund. Inget eget kort, så inget dubbelt. */
+    private fun maybePayment(sbn: StatusBarNotification) {
+        if (!Hub.cfg.pay || sbn.isOngoing || sbn.packageName == packageName) return
+        val ex = sbn.notification.extras
+        val s = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}"
+        if (PAY_WORD.containsMatchIn(s) && PAY_SUM.containsMatchIn(s)) Hub.flash(0xFF7AF0B8.toInt(), 1f, 3500)
+    }
+
     private fun consider(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
+        if (pkg in RECORDERS && sbn.isOngoing) {
+            if (!Hub.cfg.rec) { Hub.lives.remove(sbn.key); return }
+            val n0 = sbn.notification
+            val seen0 = Hub.lives[sbn.key]?.firstSeen ?: System.currentTimeMillis()
+            val start = Hub.lives[sbn.key]?.whenMs ?: (if (n0.`when` > 0) n0.`when` else System.currentTimeMillis())
+            Hub.lives.remove(sbn.key)
+            Hub.lives[sbn.key] = LiveInfo(sbn.key, pkg, "Skärminspelning", "Spelar in skärmen", "", start, true, false,
+                0, 0, n0.contentIntent, null, 0xFFF28B82.toInt(), actsOf(n0), seen0)
+            return
+        }
         if (pkg == packageName || pkg in IGNORE) return
         val n = sbn.notification
         val ex = n.extras

@@ -144,6 +144,7 @@ class Cfg {
     var bounce = "med"; var speed = "normal"
     var frost = 50
     var stretch = true; var haptic = true; var autoHide = true
+    var priv = true; var meet = true; var charge = true; var pay = true; var rec = true
     var showArt = true; var showTitle = true; var showTime = true
     var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true; var callPeek = false
 
@@ -158,6 +159,8 @@ class Cfg {
         showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
         nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
+        priv = p.getBoolean("c_priv", true); meet = p.getBoolean("c_meet", true); charge = p.getBoolean("c_charge", true)
+        pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)
         frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true); callPeek = p.getBoolean("c_callpeek", false)
     }
 
@@ -176,6 +179,9 @@ class Cfg {
         "Samtal" -> call && callPeek
         "Navigering" -> nav
         "dappri" -> true
+        "Laddar" -> charge
+        "Möte" -> meet
+        "Skärminspelning" -> rec
         else -> timer
     }
 }
@@ -203,6 +209,14 @@ object Hub {
         android.util.Log.e("dappri", where, e)
     }
     var style = "ink"
+
+    /** Aura: ringen runt kameran lyser kort i en färg (grön betalning, rött lågt batteri). */
+    var flashColor = 0; var flashFrac = 1f; var flashUntil = 0L
+    fun flash(color: Int, frac: Float, ms: Long) { flashColor = color; flashFrac = frac; flashUntil = SystemClock.uptimeMillis() + ms; changed() }
+    fun flashing() = SystemClock.uptimeMillis() < flashUntil
+
+    /** Kamera eller mikrofon används just nu (av någon app). */
+    var camInUse = false; var micInUse = false
     var theme = "liquid"
     var peek: PeekInfo? = null
         private set

@@ -43,6 +43,78 @@ class DropService : AccessibilityService() {
         }
     }
 
+    // ---------- Aura: laddning, batteri och nästa möte ----------
+    private var wasPlugged: Boolean? = null
+    private val battReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            try { onBattery(i) } catch (e: Throwable) { Hub.err("batteri", e) }
+        }
+    }
+
+    private fun onBattery(i: Intent) {
+        if (i.action == Intent.ACTION_BATTERY_LOW) { Hub.flash(0xFFF28B82.toInt(), 0.15f, 4500); return }
+        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val pct = if (level >= 0) level * 100 / scale else return
+        val plugged = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val key = "dappri-ladd"
+        if (plugged && Hub.cfg.charge) {
+            val txt = if (pct >= 100) "Fulladdad" else "$pct %"
+            val old = Hub.lives[key]
+            if (old == null || old.progress != pct) {
+                Hub.lives[key] = LiveInfo(key, packageName, "Laddar", if (pct >= 100) "Fulladdad" else "Laddar", txt, 0L, false, false,
+                    pct, 100, null, null, 0xFF7AF0B8.toInt(), firstSeen = old?.firstSeen ?: System.currentTimeMillis())
+                Hub.changed()
+            }
+        } else if (Hub.lives.remove(key) != null) Hub.changed()
+        if (wasPlugged == true && !plugged && Hub.cfg.charge) {
+            Hub.pushPeek(PeekInfo("dappri-ur", "dappri", "Laddare urkopplad", "$pct % kvar", null, true, 0xFF7AF0B8.toInt(),
+                null, false, null, null, app = "dappri"))
+            Hub.changed()
+        }
+        wasPlugged = plugged
+    }
+
+    private val meetCheck = object : Runnable {
+        override fun run() {
+            try { checkMeeting() } catch (e: Throwable) { Hub.err("kalender", e) }
+            handler.postDelayed(this, 60_000L)
+        }
+    }
+
+    /** Nästa möte inom 15 minuter blir en nedräkning i dappri. */
+    private fun checkMeeting() {
+        val key = "dappri-mote"
+        val ok = Hub.cfg.meet && checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!ok) { if (Hub.lives.remove(key) != null) Hub.changed(); return }
+        val now = System.currentTimeMillis()
+        val uri = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon().also {
+            android.content.ContentUris.appendId(it, now - 5 * 60_000L); android.content.ContentUris.appendId(it, now + 15 * 60_000L)
+        }.build()
+        val cols = arrayOf(android.provider.CalendarContract.Instances.EVENT_ID, android.provider.CalendarContract.Instances.TITLE,
+            android.provider.CalendarContract.Instances.BEGIN, android.provider.CalendarContract.Instances.EVENT_LOCATION,
+            android.provider.CalendarContract.Instances.ALL_DAY)
+        var found: LiveInfo? = null
+        contentResolver.query(uri, cols, null, null, android.provider.CalendarContract.Instances.BEGIN + " ASC")?.use { cur ->
+            while (cur.moveToNext()) {
+                if (cur.getInt(4) != 0) continue
+                val begin = cur.getLong(2)
+                if (begin < now - 5 * 60_000L) continue
+                val id = cur.getLong(0)
+                val view = Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, id))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val pi = PendingIntent.getActivity(this, 11, view, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val seen = Hub.lives[key]?.takeIf { it.whenMs == begin }?.firstSeen ?: System.currentTimeMillis()
+                found = LiveInfo(key, packageName, "Möte", cur.getString(1) ?: "Möte", cur.getString(3) ?: "", begin, true, true,
+                    0, 0, pi, null, 0xFFD7AEFB.toInt(), firstSeen = seen)
+                break
+            }
+        }
+        val f = found
+        if (f == null) { if (Hub.lives.remove(key) != null) Hub.changed() }
+        else if (Hub.lives[key]?.whenMs != f.whenMs || Hub.lives[key]?.title != f.title) { Hub.lives[key] = f; Hub.changed() }
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = syncLock()
     }
@@ -77,6 +149,9 @@ class DropService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         }
         registerReceiver(screenReceiver, f, Context.RECEIVER_EXPORTED)
+        val bf = IntentFilter().apply { addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_BATTERY_LOW) }
+        registerReceiver(battReceiver, bf, Context.RECEIVER_EXPORTED)
+        handler.postDelayed(meetCheck, 3_000)
         syncLock()
         handler.postDelayed(updateCheck, 5_000)
     }
@@ -129,6 +204,7 @@ class DropService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         Hub.serviceUp = false
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
+        try { unregisterReceiver(battReceiver) } catch (e: Exception) { }
         handler.removeCallbacksAndMessages(null)
         overlay?.detach()
         overlay = null

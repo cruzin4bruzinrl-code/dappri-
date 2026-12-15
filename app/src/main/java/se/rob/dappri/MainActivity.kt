@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         col.addView(demo, lp(top = 12))
 
         val styles = listOf(
+            "aura" to "Aura – glas från kameran och en ljusring som visar läget",
             "ink" to "Bläck – en ö runt kamerahålet i statusraden",
             "halo" to "Halo – tunn ljusring runt kameran",
             "orb" to "Tumboll – gömmer sig i kanten, dra fram den",
@@ -234,6 +235,14 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.ANSWER_PHONE_CALLS), 7)
         }, lp(top = 6))
         toggle(sShow, "Navigering", "c_nav", true)
+        toggle(sShow, "Laddning och batteri (Aura)", "c_charge", true)
+        toggle(sShow, "Betalningar tänder ringen grönt", "c_pay", true)
+        toggle(sShow, "Skärminspelning", "c_rec", true)
+        toggle(sShow, "Prick när kamera eller mikrofon används", "c_priv", true)
+        toggle(sShow, "Nästa möte (inom 15 min)", "c_meet", true)
+        sShow.addView(button("Ge dappri tillgång till kalendern") {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), 8)
+        }, lp(top = 6))
         toggle(sShow, "Notisräknare och notislista", "c_inbox", true)
         toggle(sShow, "På låsskärmen", "c_lock", true)
         toggle(sShow, "Tyst när Stör ej är på", "c_sleep", false)

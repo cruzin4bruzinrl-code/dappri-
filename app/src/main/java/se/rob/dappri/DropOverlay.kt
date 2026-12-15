@@ -835,6 +835,36 @@ class DropOverlay(
         fill.shader = null; fill.alpha = 255
     }
 
+    /** Aura i appar: en tunn ljuslinje i Geminis färger längs remsans underkant visar förloppet. */
+    private fun auraLine(c: Canvas, r: RectF, al: Float) {
+        if (r.width() < dp(40f)) return
+        val m = Hub.currentMedia(); val l = Hub.currentLives().lastOrNull()
+        val frac = when {
+            m != null -> if (m.durationMs > 0) (m.position().toFloat() / m.durationMs).coerceIn(0f, 1f) else return
+            l != null -> l.level() ?: return
+            else -> return
+        }
+        val inset = r.height() / 2f
+        val x0 = r.left + inset; val x1 = r.right - inset
+        val y = r.bottom - dp(2.2f)
+        val h = dp(1.6f)
+        fill.color = fadeC(0x1FFFFFFF, al)
+        c.drawRoundRect(x0, y - h / 2, x1, y + h / 2, h, h, fill)
+        val xe = x0 + (x1 - x0) * frac
+        if (xe - x0 < 0.5f) return
+        fill.shader = if (m == null && l != null) null else android.graphics.LinearGradient(x0, 0f, x1, 0f,
+            intArrayOf(0xFF4285F4.toInt(), 0xFF9B72CB.toInt(), 0xFFD96570.toInt()), null, Shader.TileMode.CLAMP)
+        if (fill.shader == null) fill.color = fadeC(l!!.accent, al) else fill.alpha = (255 * al).toInt()
+        c.drawRoundRect(x0, y - h / 2, xe, y + h / 2, h, h, fill)
+        // en liten glödande spets visar "nu"
+        fill.shader = null
+        val tip = if (m != null) gemC(frac) else l!!.accent
+        fill.color = Color.argb((90 * al).toInt(), Color.red(tip), Color.green(tip), Color.blue(tip))
+        c.drawCircle(xe, y, dp(3f), fill)
+        fill.color = Color.argb((255 * al).toInt(), Color.red(tip), Color.green(tip), Color.blue(tip))
+        c.drawCircle(xe, y, dp(1.4f), fill)
+    }
+
     /** Aura hopfälld på låsskärmen: ikon, stor text, liten text och en knapp. */
     private fun auraChip(c: Canvas, r: RectF, m: MediaInfo?, l: LiveInfo?, al: Float) {
         if (r.width() < dp(80f)) return
@@ -1414,7 +1444,7 @@ class DropOverlay(
                 if (!compact && live != null) satellite(c, rB, live, al)
             }
             "bar" -> barLine(c, media, live, al)
-            "aura" -> if (!auraBig) bandChip(c, rA, m1, l1, if (compact) null else live, al) else {
+            "aura" -> if (!auraBig) { bandChip(c, rA, m1, l1, if (compact) null else live, al); auraLine(c, rA, al) } else {
                 auraChip(c, rA, m1, l1, al)
                 if (!compact && live != null) liveGlyph(c, live, rB.centerX(), rB.centerY(), rB.height() * 0.46f, fadeC(live.accent, al))
             }

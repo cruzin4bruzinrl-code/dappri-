@@ -193,17 +193,18 @@ class DropService : AccessibilityService() {
             if (pkg.isNotEmpty() && pkg != packageName && pkg !in OVERLAYS) evPkg = pkg
         }
         // fönsterlistan är först rätt en stund efter händelsen: kolla då, en gång
-        if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { handler.removeCallbacks(envCheck); handler.postDelayed(envCheck, 220) }
+        if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { handler.removeCallbacks(envCheck); handler.removeCallbacks(envLate); handler.postDelayed(envCheck, 220); handler.postDelayed(envLate, 900) }
     }
 
     private var sawStatusBar = false
     private var evPkg: String? = null
-    private val envCheck = Runnable { try { checkEnv() } catch (e: Throwable) { Hub.err("miljö", e) } }
+    private val envCheck = Runnable { try { checkEnv(false) } catch (e: Throwable) { Hub.err("miljö", e) } }
+    private val envLate = Runnable { try { checkEnv(true) } catch (e: Throwable) { Hub.err("miljö", e) } }
     /** Fönster som lägger sig ovanpå appen utan att byta app: ska inte ändra dapprins läge. */
     private val OVERLAYS = setOf("com.samsung.android.app.smartcapture", "com.android.systemui", "com.samsung.android.app.cocktailbarservice", "com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
 
     /** Gömmer droppen när notispanelen är nere, i helskärm och för tangentbordet. */
-    private fun checkEnv() {
+    private fun checkEnv(late: Boolean = false) {
         val ov = aura ?: return
         val ws = try { windows } catch (e: Exception) { return } ?: return
         val wm = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
@@ -227,7 +228,7 @@ class DropService : AccessibilityService() {
         }
         if (sb) sawStatusBar = true
         // vilken app som faktiskt syns: läses ur fönstren, inte ur händelser som kan utebli
-        val fg = if (!appPkg.isNullOrEmpty()) appPkg else evPkg
+        val fg = if (!appPkg.isNullOrEmpty()) appPkg else if (late) evPkg else null
         if (!fg.isNullOrEmpty() && fg != packageName && fg !in OVERLAYS && fg != Hub.fgPkg) {
             Hub.fgPkg = fg; android.util.Log.i("dappri", "fg=$fg" + if (appPkg.isNullOrEmpty()) " (händelse)" else ""); Hub.changed()
         }

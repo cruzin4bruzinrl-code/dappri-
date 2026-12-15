@@ -204,7 +204,10 @@ class DropOverlay(
             val inset = if (!rim && !shadow && cfg.border > 0) dp(cfg.border.toFloat()) else 0f
             val rf = 0.3f + 0.7f * cfg.round / 100f
             val topC: Int; val botC: Int
-            if (cfg.tone == "neutral") {
+            if (style == "aura") {
+                // Aura: ljust, kallt glas som i prototypen – suddningen bakom syns igenom
+                topC = 0xFF5C6273.toInt(); botC = 0xFF2C3040.toInt()
+            } else if (cfg.tone == "neutral") {
                 if (lightUi) { topC = 0xFFFAFAFB.toInt(); botC = 0xFFEDEDF0.toInt() }
                 else { topC = 0xFF2B2B2E.toInt(); botC = 0xFF1C1C1E.toInt() }
             } else {
@@ -381,6 +384,7 @@ class DropOverlay(
             val glass = 0.9f - cfg.frost / 100f * 0.45f
             goo.alpha = if (locked) max(glass, 0.8f) else glass
         }
+        if (style == "aura") goo.alpha = if (mode == Mode.OPEN || mode == Mode.PEEK) (if (frostOn()) 0.86f else 0.97f) else if (frostOn()) 0.62f else 0.9f
         gooRim.alpha = if (cfg.border > 0) (if (lightUi && cfg.tone == "neutral") 0.16f else 0.35f) else 0f
         Feel.kMul = when (cfg.speed) { "calm" -> 0.55f; "fast" -> 1.7f; else -> 1f }
         gooShadow.alpha = cfg.shadow / 100f * 0.75f
@@ -833,6 +837,51 @@ class DropOverlay(
         fill.alpha = (255 * al).toInt().coerceIn(0, 255)
         c.drawPath(path, fill)
         fill.shader = null; fill.alpha = 255
+    }
+
+    /** Glasets kant: en tunn ljus linje runt formen och ett ljusband överst, som i prototypen. */
+    private fun auraGlass(c: Canvas, r: RectF, al: Float) {
+        if (r.width() < dp(16f) || r.height() < dp(12f)) return
+        val rad = min(r.height(), r.width()) / 2f
+        val rr = min(rad, dp(30f))
+        c.save()
+        path.reset(); path.addRoundRect(r, rr, rr, Path.Direction.CW); c.clipPath(path)
+        fill.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.top + r.height() * 0.6f,
+            Color.argb((70 * al).toInt(), 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        c.drawRoundRect(r, rr, rr, fill); fill.shader = null
+        c.restore()
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = dp(1f)
+        fill.color = Color.argb((60 * al).toInt(), 255, 255, 255)
+        r2.set(r); r2.inset(dp(0.5f), dp(0.5f)); c.drawRoundRect(r2, rr, rr, fill)
+        fill.style = Paint.Style.FILL
+    }
+
+    /** Aura i appar: huvudsaken till vänster om kameran (bild + takt, eller ikon + tid), resten som små ikoner till höger. Ingen avklippt titel. */
+    private fun auraSlim(c: Canvas, r: RectF, m: MediaInfo?, l: LiveInfo?, al: Float) {
+        if (r.width() < dp(40f)) return
+        val cyy = r.centerY(); val base = cyy + sp(4f)
+        val s = r.height() - dp(8f)
+        val leftEnd = cx - hr - dp(7f)
+        val icx = r.left + dp(4f) + s / 2
+        if (m != null) {
+            art(c, m.art, RectF(icx - s / 2, cyy - s / 2, icx + s / 2, cyy + s / 2), s / 2, m.accent, al)
+            bars(c, leftEnd - dp(2f), cyy, Color.WHITE, m.playing, al)
+        } else if (l != null) {
+            fill.color = fadeC(l.accent, al * 0.25f); c.drawCircle(icx, cyy, s / 2, fill)
+            liveGlyph(c, l, icx, cyy, s * 0.7f, fadeC(l.accent, al))
+            val v = l.timeText() ?: l.fraction()?.let { "${(it * 100).toInt()}%" } ?: ""
+            text(c, v, leftEnd, base, 11.5f, Color.WHITE, bold, leftEnd - icx - s / 2 - dp(4f), al, alignRight = true)
+        }
+        val rs = cx + hr + dp(8f); val re = r.right - dp(9f) - badgeRoom()
+        if (m != null && l != null) {
+            liveGlyph(c, l, rs + dp(7f), cyy, dp(13f), fadeC(l.accent, al))
+            val v = l.timeText() ?: l.fraction()?.let { "${(it * 100).toInt()}%" }
+            if (v != null) text(c, v, re, base, 11.5f, l.accent, bold, re - rs - dp(18f), al, alignRight = true)
+        } else if (m != null) {
+            text(c, Fmt.dur(m.position()), re, base, 11.5f, 0xD9FFFFFF.toInt(), bold, re - rs, al, alignRight = true)
+        } else if (l != null && l.label.isNotBlank()) {
+            text(c, l.label, re, base, 11f, 0xB3FFFFFF.toInt(), regular, re - rs, al, alignRight = true)
+        }
     }
 
     /** Aura i appar: en tunn ljuslinje i Geminis färger längs remsans underkant visar förloppet. */
@@ -1444,7 +1493,8 @@ class DropOverlay(
                 if (!compact && live != null) satellite(c, rB, live, al)
             }
             "bar" -> barLine(c, media, live, al)
-            "aura" -> if (!auraBig) { bandChip(c, rA, m1, l1, if (compact) null else live, al); auraLine(c, rA, al) } else {
+            "aura" -> if (!auraBig) { auraGlass(c, rA, al); auraSlim(c, rA, media, live, al); auraLine(c, rA, al) } else {
+                auraGlass(c, rA, al); if (!compact) auraGlass(c, rB, al)
                 auraChip(c, rA, m1, l1, al)
                 if (!compact && live != null) liveGlyph(c, live, rB.centerX(), rB.centerY(), rB.height() * 0.46f, fadeC(live.accent, al))
             }

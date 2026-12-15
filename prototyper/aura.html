@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>dappri – Aura</title>
+<meta name="claude:search" content="dappri Aura: prototyp av Robs egen Now Bar-ersättare i Gemini- och Material 3-känsla. Frostat glas som hänger ut från kameran, en ring av partiklar runt kameran visar timerns tid kvar och laddningen, ett Gemini-stjärnband ritar upp kortet. Timer, musik, laddning, ficklampa med reglage, korta besked för hörlurar och ljudlöst läge, delad vy och minimering som iPhones Dynamic Island.">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--dim:rgba(255,255,255,.62);--spr:cubic-bezier(.32,1.25,.45,1);--glass:linear-gradient(170deg,rgba(255,255,255,.17),rgba(255,255,255,.07))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#11141c;color:#fff;font:15px/1.3 "Google Sans Flex",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#wall{position:fixed;inset:0;background:linear-gradient(165deg,#232c44 0%,#1a1d2e 45%,#151a22 75%,#14262a 100%)}
+#clock{position:fixed;z-index:1;left:26px;top:calc(env(safe-area-inset-top) + 300px);font:400 76px/1 "Google Sans Flex";letter-spacing:-.03em;pointer-events:none;transition:opacity .45s,filter .45s}
+#clock small{display:block;font:500 15px "Google Sans Flex";letter-spacing:0;color:var(--dim);margin-top:10px}
+#dim{position:fixed;inset:0;z-index:2;background:rgba(5,7,12,.45);opacity:0;transition:opacity .45s;pointer-events:none}
+#sb{position:fixed;z-index:9;left:0;right:0;top:env(safe-area-inset-top);height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font:500 13px "Google Sans Flex";pointer-events:none}
+#sb .ico{display:flex;gap:6px;align-items:center}
+#cam{position:fixed;z-index:12;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#1d2333,#000 60%);box-shadow:0 0 0 2px #040508;pointer-events:none}
+
+/* glaset */
+.gl{position:fixed;-webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);background:var(--glass)}
+#neck{z-index:4;left:0;top:0;width:92px;height:47px;transition:opacity .35s,transform .45s var(--spr);transform-origin:50% 18px;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 47'%3E%3Cpath d='M0 47C28 47 30 36 30 18A16 16 0 0 1 62 18C62 36 64 47 92 47Z'/%3E%3C/svg%3E") 0 0/100% 100%;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 47'%3E%3Cpath d='M0 47C28 47 30 36 30 18A16 16 0 0 1 62 18C62 36 64 47 92 47Z'/%3E%3C/svg%3E") 0 0/100% 100%}
+#card{z-index:5;left:0;top:0;border-radius:26px;overflow:hidden;contain:layout paint;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.12),0 18px 40px rgba(0,0,0,.35);
+  transition:left .55s var(--spr),top .55s var(--spr),width .55s var(--spr),height .55s var(--spr),border-radius .5s,opacity .35s,transform .45s var(--spr);touch-action:none}
+#card::after{content:"";position:absolute;inset:-30%;background:linear-gradient(105deg,transparent 42%,rgba(160,190,255,.28) 48%,rgba(255,255,255,.4) 50%,rgba(240,150,190,.28) 52%,transparent 58%);transform:translateX(-110%);pointer-events:none}
+#card.shine::after{animation:shine 1s cubic-bezier(.3,.6,.4,1)}
+@keyframes shine{to{transform:translateX(110%)}}
+.layer{position:absolute;left:0;top:0;transition:opacity .28s}
+.c{height:52px;display:flex;align-items:center;gap:10px;padding:0 8px 0 10px}
+.ci{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.ci.warm{background:rgba(255,206,130,.2)}
+.ic{width:19px;height:19px;flex:none}
+.cm{flex:1;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap}
+.cm b{font:600 15px "Google Sans Flex";overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cm span{font:500 12px "Google Sans Flex";color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.mb{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:transform .15s}
+.mb:active{transform:scale(.9)}
+.art{width:34px;height:34px;flex:none;border-radius:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23171a3a'/%3E%3Cstop offset='.55' stop-color='%23503a7a'/%3E%3Cstop offset='1' stop-color='%23f08a6c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='40' height='40' fill='url(%23a)'/%3E%3Cpath d='M0 30 12 20l8 6 9-9 11 11v12H0z' fill='%230d0f1e'/%3E%3Cpath d='M4 10c8-4 16 6 32-2' stroke='%2366e0b0' stroke-width='2' fill='none' opacity='.8'/%3E%3C/svg%3E") center/cover}
+.e{padding:16px 18px}
+.row{display:flex;align-items:center;gap:10px}
+.lab{font:600 14px "Google Sans Flex";color:var(--dim)}
+.lab b{color:#fff}
+.sp{flex:1}
+.big{font:500 42px/1.05 "Google Sans Flex";font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:6px}
+.bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:10px}
+.bar i{position:absolute;left:0;top:0;bottom:0;right:0;transform-origin:left;transform:scaleX(0);will-change:transform;border-radius:3px;background:linear-gradient(90deg,#4285f4,#9b72cb 60%,#d96570)}
+.bar.green i{background:linear-gradient(90deg,#1f9e6e,#7af0b8)}
+.times{display:flex;justify-content:space-between;font:500 11.5px "Google Sans Flex";color:var(--dim);margin-top:6px;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:14px}
+.tb{flex:1;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.13);font:600 14px "Google Sans Flex";transition:transform .15s,background .2s}
+.tb:active{transform:scale(.95);background:rgba(255,255,255,.24)}
+.tb.pri{background:#d3e3fd;color:#0b1d3a}
+.tb.pri .ic{filter:invert(1)}
+.tb.warm{flex:none;padding:0 14px;height:32px;background:rgba(255,206,130,.18);color:#ffe0ae}
+.cbt{width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13)}
+.cbt.pri{background:#d3e3fd}.cbt.pri .ic{filter:invert(1)}
+.mtxt{display:flex;flex-direction:column;overflow:hidden;white-space:nowrap;flex:1}
+.mtxt b{font:600 16px "Google Sans Flex";overflow:hidden;text-overflow:ellipsis}.mtxt span{font:500 13px "Google Sans Flex";color:var(--dim)}
+.sld{display:flex;align-items:center;gap:8px;margin-top:14px}
+.trk{position:relative;flex:1;height:44px;touch-action:none}
+.trk::before{content:"";position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}
+.trk .fill{position:absolute;left:0;top:20px;height:4px;border-radius:2px;background:linear-gradient(90deg,rgba(255,206,130,.35),#ffd79a);transition:width .3s var(--spr)}
+.trk .st{position:absolute;top:19px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:rgba(255,255,255,.4)}
+.trk .th{position:absolute;top:8px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fffaf0,#ffd79a);box-shadow:0 0 0 4px rgba(255,215,154,.18),0 0 22px rgba(255,200,120,.65);transition:left .3s var(--spr)}
+.bub{position:fixed;z-index:5;left:0;top:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.3);transition:transform .5s var(--spr),opacity .3s}
+.bub .ic{width:17px;height:17px}
+.wig{animation:wig .6s ease-in-out 2}
+@keyframes wig{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+.s{height:26px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:600 11.5px "Google Sans Flex";font-variant-numeric:tabular-nums;white-space:nowrap}
+.s .ic{width:12px;height:12px}.s span{display:flex;align-items:center;gap:3px}
+.s .eqm{display:inline-flex;gap:1.5px;align-items:flex-end;height:10px}.s .eqm i{width:2px;background:#c9b6ff;border-radius:1px;animation:eqm .5s ease-in-out infinite alternate}.s .eqm i:nth-child(2){animation-delay:-.2s}.s .eqm i:nth-child(3){animation-delay:-.35s}
+@keyframes eqm{from{height:3px}to{height:10px}}
+#app{position:fixed;z-index:1;left:0;right:0;top:calc(env(safe-area-inset-top) + 34px);bottom:0;background:#14161c;padding:18px 22px 300px;opacity:0;transition:opacity .4s;pointer-events:none;overflow:hidden}
+#app h1{font:700 24px/1.2 "Google Sans Flex";margin:6px 0 10px}#app p{font:400 16px/1.6 "Google Sans Flex";color:rgba(255,255,255,.82);margin:0 0 14px}
+#app .kick{font:600 12px "Google Sans Flex";letter-spacing:.08em;text-transform:uppercase;color:#8ab4f8}
+#ringhit{position:fixed;z-index:13;width:52px;height:52px;border-radius:50%;display:none}
+#fxb{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#content{position:fixed;z-index:7;left:0;top:0;pointer-events:none}
+
+#ui{position:fixed;z-index:20;left:0;right:0;bottom:0;padding:14px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(rgba(9,10,15,0),rgba(9,10,15,.94) 22%);touch-action:pan-x}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.acts button{min-height:44px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);font:600 13px "Google Sans Flex";color:var(--dim);transition:transform .15s}
+.acts button:active{transform:scale(.96)}
+.acts button.on{background:rgba(255,255,255,.17);color:#fff}
+.acts .lamp.on{background:rgba(255,206,130,.17);color:#ffe0ae;border-color:rgba(255,206,130,.4)}
+.acts .demo{background:linear-gradient(100deg,rgba(66,133,244,.32),rgba(155,114,203,.32),rgba(217,101,112,.32));color:#fff;border-color:rgba(255,255,255,.2)}
+#ui .lbl{font:600 11px "Google Sans Flex";letter-spacing:.06em;color:rgba(255,255,255,.45);margin:2px 2px 5px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin-bottom:8px;padding-bottom:1px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);font:600 13px "Google Sans Flex";color:var(--dim);transition:transform .15s}
+.chips button:active{transform:scale(.95)}
+.chips button.on{background:rgba(255,255,255,.18);color:#fff}
+.chips .lamp.on{background:rgba(255,206,130,.17);color:#ffe0ae;border-color:rgba(255,206,130,.4)}
+.ci.blue{background:rgba(138,180,248,.2)}.ci.red{background:rgba(242,139,130,.2)}.ci.pur{background:rgba(197,138,255,.18)}.ci.ok{background:rgba(122,240,184,.2)}
+.recd{width:12px;height:12px;border-radius:50%;background:#f28b82;animation:rp 1.2s ease-in-out infinite}
+@keyframes rp{50%{opacity:.35}}
+.navbig{display:flex;align-items:center;gap:14px}
+.navar{width:56px;height:56px;border-radius:16px;background:#8ab4f8;display:grid;place-items:center;flex:none}
+.navar svg{width:34px;height:34px}
+.gq{font:500 13px "Google Sans Flex";color:var(--dim);margin-top:10px;min-height:17px}
+.ga{font:500 16px/1.35 "Google Sans Flex";margin-top:6px;min-height:44px}
+.geq{display:inline-flex;gap:2px;align-items:center;height:16px}.geq i{width:3px;border-radius:2px;animation:geq .45s ease-in-out infinite alternate}
+.geq i:nth-child(1){background:#4285f4}.geq i:nth-child(2){background:#7b8cf0;animation-delay:-.15s}.geq i:nth-child(3){background:#9b72cb;animation-delay:-.3s}.geq i:nth-child(4){background:#d96570;animation-delay:-.1s}
+@keyframes geq{from{height:4px}to{height:16px}}
+.geq.off i{animation:none;height:4px}
+.pop{animation:pop .5s var(--spr)}
+@keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+#how{margin-top:4px;font:500 13.5px/1.4 "Google Sans Flex";color:var(--dim);padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);min-height:58px}
+#how b{color:#fff}
+@media (prefers-reduced-motion:reduce){#card,#neck,.bub{transition:opacity .2s!important}}
+</style>
+</head>
+<body>
+<div id="wall"></div>
+<div id="app"><h1>Så fungerar ljuset i mobilens kamera</h1><p>Det lilla ljuset bredvid kameran är en lysdiod som kan styras i flera steg. När du läser en lång text vill du inte att något hoppar fram över raderna, därför ska små saker ligga kvar uppe vid kameran.</p><p>Mobilens statusrad är redan en plats ögonen hoppar över. Allt som får plats där stör mindre än något som ligger över texten.</p><p>Timer, musik och laddning kan visas som en smal glasremsa runt kameran. Den fälls ut först när du trycker på den.</p></div>
+<div id="clock"><span id="bc">00:30</span><small>Tisdag 15 december</small></div>
+<div id="dim"></div>
+<div id="neck" class="gl" style="opacity:0"></div>
+<div id="card" class="gl" style="opacity:0"><div class="layer c" id="lc"></div><div class="layer e" id="le"></div></div>
+<div id="bubs"><button id="more" class="bub gl" style="opacity:0;pointer-events:none;font:700 12px 'Google Sans Flex'" aria-label="Fler saker"></button></div>
+<canvas id="fx"></canvas>
+<div id="sb"><span id="hh">00:30</span><span class="ico"><svg id="mute" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" style="display:none"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/></svg>5G <svg width="16" height="11" viewBox="0 0 16 11" fill="#fff"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13" y="0" width="3" height="11" rx="1" opacity=".4"/></svg> <span id="bp">82</span>%</span></div>
+<div id="cam"></div><button id="ringhit" aria-label="Visa dappri"></button>
+<section id="ui">
+  <div class="lbl">PÅGÅR</div>
+  <div class="chips"><button data-a="ladd">Laddare</button><button data-a="timer">Timer</button><button data-a="musik">Musik</button><button data-a="lampa" class="lamp">Samsung-lampan</button><button data-a="nav">Vägbeskrivning</button><button data-a="share">Quick Share</button><button data-a="rec">Skärminspelning</button><button data-a="mote">Möte om 10 min</button></div>
+  <div class="lbl">KORTA BESKED</div>
+  <div class="chips"><button data-a="betalt">Betalning</button><button data-a="lagt">Batteri lågt</button><button data-a="ur">Laddare ur</button><button data-a="mic">Mikrofon används</button><button data-a="kam">Kamera används</button><button data-a="buds">Hörlurar in</button><button data-a="tyst">Ljudlöst</button></div>
+  <div class="acts" style="grid-template-columns:1fr 1fr"><button data-a="app">Läser i en app</button><button data-a="demo" class="demo">▶ Spela demo</button></div>
+  <div id="how"></div>
+</section>
+<script>
+{
+const $ = s => document.querySelector(s);
+const fx = $('#fx'), g = fx.getContext('2d');
+const card = $('#card'), neck = $('#neck'), lc = $('#lc'), le = $('#le');
+const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const DPR = Math.min(devicePixelRatio || 1, 1.5); // skarpt nog för små partiklar, mycket mindre att rita
+let W, H, CX, CAM, Z;
+function size() { W = innerWidth; H = innerHeight; fx.width = W * DPR; fx.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); lastKey = '';
+  const top = $('#sb').getBoundingClientRect().top; CX = W / 2; CAM = { x: CX, y: top + 17 }; Z = top + 46;
+  $('#cam').style.left = (CAM.x - 6.5) + 'px'; $('#cam').style.top = (CAM.y - 6.5) + 'px'; neck.style.left = (CX - 46) + 'px'; neck.style.top = (CAM.y - 18) + 'px'; le.style.width = (W - 28) + 'px'; }
+size(); addEventListener('resize', () => { size(); layout(); });
+const two = n => String(n).padStart(2, '0');
+const clk = () => { const d = new Date(), s = two(d.getHours()) + ':' + two(d.getMinutes()); $('#hh').textContent = s; $('#bc').textContent = s; }; clk(); setInterval(clk, 10000);
+const buzz = n => { try { navigator.vibrate(n); } catch {} };
+const GEM = [[66, 133, 244], [155, 114, 203], [217, 101, 112]];
+const gem = u => { u = clamp(u, 0, 1) * 2; const i = Math.min(1, Math.floor(u)), f = u - i, a = GEM[i], b = GEM[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+const IC = {
+  timer: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5M12 2.5V5"/></svg>',
+  bolt: '<svg class="ic" viewBox="0 0 24 24" fill="#7af0b8"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+  torch: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffd79a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v4l-2 4v10H9V11L7 7z"/><path d="M7 7h10M12 14v2"/></svg>',
+  power: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffd79a" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8M6.4 7a8 8 0 1 0 11.2 0"/></svg>',
+  play: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l12.5-7.5z"/></svg>', pause: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  prev: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M18 5.5v13L9 12zM6 5.5h2v13H6z"/></svg>', next: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M6 5.5v13l9-6.5zM16 5.5h2v13h-2z"/></svg>', stop: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>',
+  note: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#c9b6ff" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  minus: '<svg class="ic" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>', plus: '<svg class="ic" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>',
+  buds: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 4a3.5 3.5 0 0 0-3.5 3.5V11a3 3 0 0 0 6 0V8M7 4a3 3 0 0 1 3 3v8M17 4a3.5 3.5 0 0 1 3.5 3.5V11a3 3 0 0 1-6 0V8M17 4a3 3 0 0 0-3 3v8"/></svg>',
+  nav: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#8ab4f8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/></svg>',
+  navBig: '<svg viewBox="0 0 24 24" fill="none" stroke="#0b1d3a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7a4 4 0 0 1 4-4h8M15 5l4 4-4 4"/></svg>',
+  share: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#c9b6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#7af0b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  gem: '<svg class="ic" viewBox="0 0 24 24"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285f4"/><stop offset=".5" stop-color="#9b72cb"/><stop offset="1" stop-color="#d96570"/></linearGradient></defs><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z" fill="url(#gg)"/></svg>',
+  rec: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f28b82"/><circle cx="12" cy="12" r="9.5" fill="none" stroke="#f28b82" stroke-width="1.6" opacity=".6"/></svg>',
+  cal: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#d7aefb" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  video: '<svg class="ic" viewBox="0 0 24 24" fill="#0b1d3a"><rect x="3" y="6.5" width="12" height="11" rx="2.5"/><path d="M16 10.5l5-3v9l-5-3z"/></svg>',
+  batt: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#f28b82" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="16" height="10" rx="2.5"/><path d="M21 10.5v3"/><rect x="5.5" y="9.5" width="3" height="5" rx="1" fill="#f28b82" stroke="none"/></svg>',
+  plug: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/></svg>',
+  mic: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fdba74" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  cam: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#81c995" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  mute: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#ffb4a8" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 9.5-4.9M18 11v5l1.5 2H6M10 20.5a2 2 0 0 0 4 0M3 3l18 18"/></svg>'
+};
+
+// ================= LÄGET =================
+const st = { timer: { left: 272, total: 300, run: true }, musik: { play: true, pos: 102, dur: 195, song: 0 }, ladd: { pct: 82 }, lampa: { lvl: 3 } };
+const NAVS = [['Sväng höger', 'in på Drottninggatan'], ['Håll vänster', 'mot E4 Norr'], ['Rondell, andra avfarten', 'Kungsgatan'], ['Framme', 'Hötorget 1']];
+Object.assign(st, { nav: { dist: 240, start: 300, step: 0, eta: 12 }, share: { pct: 0, done: false }, gemini: { t: 0 }, rec: { t: 0 }, mote: { left: 600 } });
+const ind = { mic: false, cam: false };
+const GQ = 'Vad har jag för möten imorgon?', GA = 'Ett möte kl 10:30: Designgenomgång i konferensrum 4. Vill du att jag påminner dig?';
+const SONGS = [['Northern Lights', 'Lofi · Rob'], ['Vinterkväll', 'Rob · Suno'], ['Neonkassett', 'Rob · Suno']];
+let appMode = false, items = [], primary = null, expanded = false, mini = false, toast = null, shown = false, shownG = null;
+const mmss = s => two(Math.floor(s / 60)) + ':' + two(Math.floor(s % 60));
+const fullIn = () => st.ladd.pct >= 100 ? 'Fulladdad' : 'Fullt om ' + Math.ceil((100 - st.ladd.pct) * 1.2) + ' min';
+
+// ================= INNEHÅLL (riktig text, ingen prick-text) =================
+function comp(t) {
+  if (t === 'nav') { const [a] = NAVS[st.nav.step]; return `<div class="ci blue">${IC.nav}</div><div class="cm"><b data-dist></b><span>${a}</span></div>`; }
+  if (t === 'share') return st.share.done ? `<div class="ci ok pop">${IC.check}</div><div class="cm"><b>Klart</b><span>3 bilder sparade i Galleri</span></div>` : `<div class="ci pur">${IC.share}</div><div class="cm"><b data-sh></b><span>Quick Share · 3 bilder</span></div><button class="mb" data-c="sc" aria-label="Avbryt">${IC.stop}</button>`;
+  if (t === 'gemini') { const g2 = st.gemini.t; return `<div class="ci">${IC.gem}</div><div class="cm"><b>${g2 < 2.6 ? 'Gemini lyssnar…' : g2 < 3.6 ? 'Gemini tänker…' : 'Gemini svarar'}</b><span>${g2 < 1.2 ? 'Säg något' : GQ}</span></div><span class="geq ${g2 < 2.6 ? '' : 'off'}" style="margin-right:8px"><i></i><i></i><i></i><i></i></span>`; }
+  if (t === 'rec') return `<div class="ci red"><span class="recd"></span></div><div class="cm"><b data-rec></b><span>Spelar in skärmen</span></div><button class="mb" data-c="rs" aria-label="Stoppa inspelningen">${IC.stop}</button>`;
+  if (t === 'mote') return `<div class="ci pur">${IC.cal}</div><div class="cm"><b>10:30</b><span>Möte om <span data-mos></span></span></div><button class="mb" data-c="ma" aria-label="Anslut" style="background:#d3e3fd">${IC.video}</button>`;
+  if (t === 'timer') return `<div class="ci">${IC.timer}</div><div class="cm"><b data-tm></b><span>Timer</span></div><button class="mb" data-c="tp" aria-label="Pausa eller fortsätt">${st.timer.run ? IC.pause : IC.play}</button>`;
+  if (t === 'musik') { const [a, b] = SONGS[st.musik.song]; return `<div class="art"></div><div class="cm"><b>${a}</b><span>${b}</span></div><button class="mb" data-c="mm" aria-label="Spela eller pausa">${st.musik.play ? IC.pause : IC.play}</button>`; }
+  if (t === 'ladd') return `<div class="ci">${IC.bolt}</div><div class="cm"><b data-pc></b><span data-full></span></div>`;
+  return `<div class="ci warm">${IC.torch}</div><div class="cm"><b>Ficklampa</b><span>Nivå ${st.lampa.lvl} av 5</span></div><button class="mb" data-c="lo" aria-label="Släck">${IC.power}</button>`;
+}
+function full(t) {
+  if (t === 'nav') { const [a, b] = NAVS[st.nav.step]; return `<div class="navbig"><div class="navar">${IC.navBig}</div><div class="mtxt"><b style="font-size:28px;font-weight:500" data-dist></b><span style="font-size:15px;color:#fff">${a} ${b}</span></div></div>
+    <div class="row" style="margin-top:16px"><span class="lab"><b data-eta></b></span><span class="sp"></span><button class="tb" data-c="na" style="flex:none;padding:0 18px">Avsluta</button></div>`; }
+  if (t === 'share') return `<div class="row"><div class="ci pur" style="width:28px;height:28px">${st.share.done ? IC.check : IC.share}</div><span class="lab"><b>Quick Share</b> · från Robs Galaxy Tab</span><span class="sp"></span>${st.share.done ? '' : `<button class="tb" data-c="sc" style="flex:none;height:32px;padding:0 14px">Avbryt</button>`}</div>
+    <div class="big" style="font-size:34px" data-sh></div><div class="bar" data-bar><i data-fill></i></div><div class="times"><span>3 bilder · 24 MB</span><span data-shl></span></div>`;
+  if (t === 'gemini') { const g2 = st.gemini.t, n = Math.floor(clamp((g2 - 3.6) / 2.4, 0, 1) * GA.length); return `<div class="row"><div class="ci" style="width:30px;height:30px">${IC.gem}</div><span class="lab"><b>Gemini</b> · ${g2 < 2.6 ? 'lyssnar' : g2 < 3.6 ? 'tänker' : 'svarar'}</span><span class="sp"></span><span class="geq ${g2 < 2.6 ? '' : 'off'}"><i></i><i></i><i></i><i></i></span><button class="tb" data-c="gs" style="flex:none;height:32px;padding:0 14px;margin-left:10px">Stäng</button></div>
+    <div class="gq">${g2 < 1.2 ? 'Säg något…' : '"' + GQ + '"'}</div><div class="ga" data-ga>${GA.slice(0, n)}</div>`; }
+  if (t === 'rec') return `<div class="row"><div class="ci red" style="width:28px;height:28px"><span class="recd"></span></div><span class="lab"><b>Skärminspelning</b></span><span class="sp"></span><button class="tb" data-c="rs" style="flex:none;height:36px;padding:0 16px;background:#f28b82;color:#2a0b08">${IC.stop.replace('#fff', '#2a0b08')}Stoppa</button></div>
+    <div class="big" data-rec></div>`;
+  if (t === 'mote') return `<div class="row"><div class="ci pur" style="width:28px;height:28px">${IC.cal}</div><span class="lab"><b>Nästa möte</b> · 10:30</span></div>
+    <div style="font:600 21px 'Google Sans Flex';margin-top:10px">Designgenomgång</div><div class="lab" style="margin-top:3px">Konferensrum 4 · börjar <span data-mo></span></div>
+    <div class="btns"><button class="tb pri" data-c="ma">${IC.video.replace('class="ic"', 'class="ic" style="filter:none"')}Anslut</button><button class="tb" data-c="mv">Visa i kalendern</button></div>`;
+  if (t === 'timer') return `<div class="row"><div class="ci" style="width:28px;height:28px">${IC.timer}</div><span class="lab"><b>Timer</b> · ${st.timer.run ? 'Pågår' : 'Pausad'}</span></div>
+    <div class="big" data-tm></div><div class="bar" data-bar><i data-fill></i></div>
+    <div class="btns"><button class="tb pri" data-c="tp">${st.timer.run ? IC.pause + 'Pausa' : IC.play + 'Fortsätt'}</button><button class="tb" data-c="t1">+1 min</button><button class="tb" data-c="ts">${IC.stop}Stoppa</button></div>`;
+  if (t === 'musik') { const [a, b] = SONGS[st.musik.song]; return `<div class="row"><div class="art" style="width:52px;height:52px;border-radius:12px"></div><div class="mtxt"><b>${a}</b><span>${b}</span></div>
+    <button class="cbt" data-c="mp" aria-label="Föregående">${IC.prev}</button><button class="cbt pri" data-c="mm" aria-label="Spela eller pausa">${st.musik.play ? IC.pause : IC.play}</button><button class="cbt" data-c="mn" aria-label="Nästa">${IC.next}</button></div>
+    <div class="bar" data-bar style="margin-top:14px"><i data-fill></i></div><div class="times"><span data-pos></span><span>${mmss(st.musik.dur)}</span></div>`; }
+  if (t === 'ladd') return `<div class="row"><div class="ci" style="width:28px;height:28px">${IC.bolt}</div><span class="lab"><b>Laddar</b> · Snabbladdning 25 W</span></div>
+    <div class="big" data-pc></div><div class="bar green" data-bar><i data-fill></i></div><div class="times"><span data-full></span><span>100 %</span></div>`;
+  const l = st.lampa.lvl;
+  return `<div class="row"><div class="ci warm" style="width:30px;height:30px">${IC.torch}</div><span class="lab"><b>Ficklampa</b> · Nivå ${l} av 5</span><span class="sp"></span><button class="tb warm" data-c="lo">${IC.power}Släck</button></div>
+    <div class="sld"><button class="cbt" data-c="l-" aria-label="Svagare">${IC.minus}</button><div class="trk" data-trk><i class="fill" style="width:${(l - 1) / 4 * 100}%"></i>${[0, 1, 2, 3, 4].map(i => `<i class="st" style="left:${i * 25}%"></i>`).join('')}<i class="th" style="left:${(l - 1) / 4 * 100}%"></i></div><button class="cbt" data-c="l+" aria-label="Starkare">${IC.plus}</button></div>`;
+}
+const TI = { timer: IC.timer, musik: IC.note, ladd: IC.bolt, lampa: IC.torch, nav: IC.nav, share: IC.share, gemini: IC.gem, rec: IC.rec, mote: IC.cal };
+function slim(t) { // smal remsa runt kameran: huvudsaken till vänster, resten som små ikoner till höger
+  const L0 = t === 'nav' ? `<span style="color:#8ab4f8">${IC.nav}<b data-dists></b></span>` : t === 'share' ? `<span>${IC.share}<b data-shs></b></span>` : t === 'gemini' ? `<span>${IC.gem}<i class="geq"><i></i><i></i><i></i><i></i></i></span>` : t === 'rec' ? `<span style="color:#f28b82"><span class="recd" style="width:7px;height:7px"></span><b data-recs></b></span>` : t === 'mote' ? `<span style="color:#d7aefb">${IC.cal}<b data-mos2></b></span>` : null;
+  if (L0) return L0 + `<span>${items.filter(k => k !== t).slice(0, 3).map(k => TI[k]).join('')}</span>`;
+  const L = t === 'timer' ? `<span style="color:#ffe1b8" data-tms></span>` : t === 'ladd' ? `<span>${IC.bolt}<b data-pcs></b></span>` : t === 'musik' ? `<span><i class="eqm"><i></i><i></i><i></i></i></span>` : `<span style="color:#ffd79a">${IC.torch}${st.lampa.lvl}/5</span>`;
+  return L + `<span>${items.filter(k => k !== t).slice(0, 3).map(k => TI[k]).join('')}</span>`;
+}
+const TOASTS = {
+  buds: { ic: IC.buds, t: 'Galaxy Buds3 Pro', s: 'Anslutna · V 80 %  H 78 %' },
+  tyst: { ic: IC.mute, t: 'Ljudlöst läge', s: 'Bara vibration' },
+  betalt: { ic: IC.check, t: 'Betalt 89 kr', s: 'ICA Kvantum · Visa ••4417', ring: [122, 240, 184], pop: 1 },
+  lagt: { ic: IC.batt, t: 'Batteri 15 %', s: 'Cirka 1 h 20 min kvar · Sätt i laddaren', ring: [242, 139, 130], frac: .15 },
+  ur: { ic: IC.plug, t: 'Laddare urkopplad', s: 'Räcker cirka 14 h' },
+  mic: { ic: IC.mic, t: 'Mikrofonen används', s: 'Röstinspelaren', ring: [253, 186, 116] },
+  recsaved: { ic: IC.check, t: 'Inspelning sparad', s: 'Galleri · Skärminspelningar', pop: 1 },
+  motein: { ic: IC.video.replace('#0b1d3a', '#fff'), t: 'Ansluter till mötet', s: 'Google Meet · Designgenomgång' },
+  kam: { ic: IC.cam, t: 'Kameran används', s: 'Kamera-appen', ring: [129, 201, 149] }
+};
+const EH = { timer: 170, musik: 132, ladd: 140, lampa: 128, nav: 152, share: 138, gemini: 168, rec: 120, mote: 168 };
+
+// ================= LÄGE OCH GEOMETRI =================
+function geo() {
+  if (toast) return { x: CX - 140, y: Z, w: 280, h: 52, r: 26 };
+  if (!primary || mini) return null;
+  if (expanded) return { x: 14, y: Z, w: W - 28, h: EH[primary], r: 30 };
+  if (appMode) return { x: CX - 64, y: CAM.y - 13, w: 128, h: 26, r: 13, slim: true };
+  const w = items.length >= 4 ? 190 : 214; return { x: CX - w / 2, y: Z, w, h: 52, r: 26 };
+}
+const bubs = {};
+function layout(o = {}) {
+  const G = geo();
+  // kortet
+  if (G) {
+    card.style.left = G.x + 'px'; card.style.top = G.y + 'px'; card.style.width = G.w + 'px'; card.style.height = G.h + 'px'; card.style.borderRadius = G.r + 'px';
+    if (!shown) { // första gången: Gemini-stjärnan föds i kameran och ritar upp kortet
+      card.style.transition = 'none'; card.style.opacity = 0; card.style.transform = 'none'; card.offsetWidth; card.style.transition = '';
+      setTimeout(() => { card.style.opacity = 1; neck.style.opacity = 1; neck.style.transform = 'none'; }, 380); shown = true; anim = { k: 'in', t0: performance.now(), G };
+    } else { card.style.opacity = 1; card.style.transform = 'none'; neck.style.opacity = 1; neck.style.transform = 'none'; }
+    if (G.slim) { neck.style.opacity = 0; }
+    shownG = G;
+  } else if (shown) { // borta: kortet dras ihop och stjärnan sugs in i kameran
+    shown = false; anim = { k: 'out', t0: performance.now(), G: shownG }; card.style.opacity = 0; card.style.transform = 'scale(.6) translateY(-20px)'; neck.style.opacity = 0; neck.style.transform = 'scale(.5)';
+  }
+  card.style.pointerEvents = G ? 'auto' : 'none';
+  // innehåll
+  const show = toast ? 'toast' : primary;
+  if (o.content !== false) {
+    if (toast) { const T = TOASTS[toast]; lc.className = 'layer c'; lc.innerHTML = `<div class="ci">${T.ic}</div><div class="cm"><b>${T.t}</b><span>${T.s}</span></div>`; lc.style.width = '280px'; lc.querySelector('.ci').classList.add(T.pop ? 'pop' : 'wig'); if (T.pop) lc.querySelector('.ci').classList.add('ok'); }
+    else if (primary) { lc.className = 'layer ' + (G && G.slim ? 's' : 'c'); lc.innerHTML = G && G.slim ? slim(primary) : comp(primary); le.innerHTML = full(primary); }
+  }
+  if (G) lc.style.width = G.w + 'px';
+  lc.style.opacity = !expanded || toast ? 1 : 0; le.style.opacity = expanded && !toast ? 1 : 0; lc.style.pointerEvents = lc.style.opacity === '1' ? 'auto' : 'none'; le.style.pointerEvents = le.style.opacity === '1' ? 'auto' : 'none';
+  // bubblorna för det som också är igång (delad vy, som på iPhone)
+  const G2 = G; let others = mini || (G2 && G2.slim) ? [] : items.filter(t => t !== primary);
+  const cap = expanded || toast ? 6 : 3; let extra = 0; if (others.length > cap) { extra = others.length - (cap - 1); others = others.slice(0, cap - 1); }
+  const more = $('#more'); if (more) { more.style.opacity = extra ? 1 : 0; more.style.pointerEvents = extra ? 'auto' : 'none'; more.textContent = '+' + extra; }
+  for (const k in bubs) if (!others.includes(k)) { const b = bubs[k]; b.style.opacity = 0; setTimeout(() => b.remove(), 300); delete bubs[k]; }
+  const n = others.length;
+  others.forEach((k, i) => {
+    let b = bubs[k]; if (!b) { b = bubs[k] = document.createElement('button'); b.className = 'bub gl'; b.setAttribute('aria-label', k); b.innerHTML = TI[k];
+      b.addEventListener('pointerdown', e => { e.stopPropagation(); }); b.addEventListener('click', e => { e.stopPropagation(); if (mini) { mini = false; primary = k; } else switchTo(k); layout(); }); $('#bubs').appendChild(b); b.style.opacity = 0; b.style.transform = `translate(${CX - 20}px,${CAM.y - 20}px) scale(.3)`; b.offsetWidth; }
+    let x, y;
+    if (mini || !G) { x = CX + (i - (n - 1) / 2) * 48; y = Z + 20; }
+    else if (expanded || toast) { x = CX + (i - (n - 1) / 2) * 50; y = G.y + G.h + 24 + 20; }
+    else { const R = G.x + G.w + 8 + 20, L = G.x - 8 - 20; x = [R, L, R + 46][i] ?? R; y = G.y + 26; }
+    b.style.opacity = 1; b.style.transform = `translate(${x - 20}px,${y - 20}px)`; b._p = { x, y };
+  });
+  if (extra && more && G) { let x, y; const i = others.length, nn = others.length + 1; if (expanded || toast) { x = CX + (i - (nn - 1) / 2) * 50; y = G.y + G.h + 44; } else { x = G.x + G.w + 8 + 20 + 46; y = G.y + 26; } more.style.transform = `translate(${x - 20}px,${y - 20}px)`; }
+  $('#app').style.opacity = appMode ? 1 : 0; $('#clock').style.display = appMode ? 'none' : '';
+  const rh = $('#ringhit'); rh.style.display = mini ? 'block' : 'none'; rh.style.left = (CAM.x - 26) + 'px'; rh.style.top = (CAM.y - 26) + 'px';
+  $('[data-a=app]').classList.toggle('on', appMode);
+  $('#dim').style.opacity = expanded && G ? 1 : 0; $('#clock').style.opacity = expanded && G ? .25 : 1; $('#clock').style.filter = expanded && G ? 'blur(6px)' : 'none';
+  document.querySelectorAll('#ui [data-a]').forEach(b => { const a = b.dataset.a; if (a === 'mic' || a === 'kam' || a === 'app') return; b.classList.toggle('on', items.includes(a)); });
+  if (!demoOn) setHow();
+  bindTrack(); recache(); lastKey = '';
+}
+function shineCard() { card.classList.remove('shine'); void card.offsetWidth; card.classList.add('shine'); }
+function switchTo(t) { if (t === primary) return; const b = bubs[t] && bubs[t]._p; primary = t; mini = false; if (b && shownG) bridge(b, { x: shownG.x + 30, y: shownG.y + 26 }); shineCard(); buzz(6); }
+function addItem(t) { if (items.includes(t)) return; items.push(t); primary = t; mini = false; const wasShown = shown; layout(); if (wasShown) { anim2 = { k: 'drop', t0: performance.now() }; setTimeout(shineCard, 420); } buzz(8); }
+function removeItem(t) { if (!items.includes(t)) return; const p = bubs[t] && bubs[t]._p; items = items.filter(x => x !== t); if (t === 'lampa') lampOffFx(); if (primary === t) { primary = items[items.length - 1] || null; if (!primary) { expanded = false; mini = false; } } layout(); if (p) suck(p); buzz(10); }
+function setExp(v) { if (!primary || mini || toast) v = false; if (v === expanded) return; expanded = v; layout(); buzz(v ? 10 : 5); }
+function setLvl(n, src) { n = clamp(n, 1, 5); if (n === st.lampa.lvl) return; const up = n > st.lampa.lvl; st.lampa.lvl = n; buzz(4); layout(); if (src) lightTo(src, up); }
+function showToast(k) { clearTimeout(showToast.h); toast = k; layout(); if (shown && anim && anim.k === 'in') {} else anim2 = { k: 'drop', t0: performance.now() }; showToast.h = setTimeout(() => { toast = null; layout(); }, 2600); buzz([10, 40, 10]); }
+
+// ================= KNAPPAR OCH GESTER =================
+document.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; e.stopPropagation(); cmd(b.dataset.c, b); });
+function cmd(c, el) {
+  buzz(6); const T = st.timer, M = st.musik;
+  if (c === 'tp') { T.run = !T.run; layout(); }
+  if (c === 't1') { T.left += 60; T.total = Math.max(T.total, T.left); layout(); burstAt(el); }
+  if (c === 'ts') removeItem('timer');
+  if (c === 'mm') { M.play = !M.play; layout(); }
+  if (c === 'mn' || c === 'mp') { M.song = (M.song + (c === 'mn' ? 1 : 2)) % 3; M.pos = 0; layout(); shineCard(); }
+  if (c === 'l-' || c === 'l+') setLvl(st.lampa.lvl + (c === 'l+' ? 1 : -1), el);
+  if (c === 'lo') removeItem('lampa');
+  if (c === 'na') removeItem('nav');
+  if (c === 'sc') removeItem('share');
+  if (c === 'gs') removeItem('gemini');
+  if (c === 'rs') { removeItem('rec'); setTimeout(() => showToast('recsaved'), 500); }
+  if (c === 'ma') { removeItem('mote'); setTimeout(() => showToast('motein'), 450); }
+  if (c === 'mv') setExp(false);
+}
+function bindTrack() {
+  const tr = le.querySelector('[data-trk]'); if (!tr || tr._b) return; tr._b = 1;
+  const at = e => { const r = tr.getBoundingClientRect(); return 1 + Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 4); };
+  tr.addEventListener('pointerdown', e => { e.stopPropagation(); tr.setPointerCapture(e.pointerId); setLvl(at(e), tr.querySelector('.th')); tr._d = 1; });
+  tr.addEventListener('pointermove', e => { if (tr._d) setLvl(at(e), tr.querySelector('.th')); });
+  tr.addEventListener('pointerup', () => tr._d = 0);
+}
+let drag = null;
+card.addEventListener('pointerdown', e => { if (e.target.closest('[data-c],[data-trk]')) return; e.stopPropagation(); drag = { x: e.clientX, y: e.clientY, m: 0, lv0: st.lampa.lvl, t: performance.now() }; try { card.setPointerCapture(e.pointerId); } catch {} });
+card.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m = Math.max(drag.m, Math.hypot(dx, dy));
+  if (primary === 'lampa' && !expanded && !toast && Math.abs(dx) > Math.abs(dy) && drag.m > 10) { drag.adj = 1; setLvl(drag.lv0 + Math.round(dx / 34), { x: e.clientX, y: e.clientY }); } });
+card.addEventListener('pointerup', e => { const D = drag; drag = null; if (!D || toast) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (D.m < 10) { setExp(!expanded); return; }
+  if (dy < -24 && Math.abs(dy) > Math.abs(dx)) { if (primary === 'lampa' && !expanded) removeItem('lampa'); else if (expanded) setExp(false); else { mini = true; layout(); buzz(6); } return; } // svep upp: göm (eller släck lampan)
+  if (!D.adj && Math.abs(dx) > 40 && items.length > 1 && !expanded) { const i = items.indexOf(primary); switchTo(items[(i + (dx < 0 ? 1 : items.length - 1)) % items.length]); layout(); } });
+card.addEventListener('pointercancel', () => drag = null);
+addEventListener('pointerdown', e => { if (expanded && !e.target.closest('#card,.bub,#ui')) setExp(false); });
+
+// ================= PARTIKLAR MED UPPGIFT =================
+const P = [];
+function spark(o) { P.push(Object.assign({ k: 0, d: .8, s: 1.6, vx: 0, vy: 0, c: gem(rnd()), star: rnd() < .35 }, o)); }
+// något byter plats: ett stråk av gnistor flyttar sig från bubblan till kortet
+function bridge(a, b) { for (let i = 0; i < 26; i++) spark({ x: a.x, y: a.y, tx: b.x + (rnd() - .5) * 30, ty: b.y + (rnd() - .5) * 14, seek: 1, d: .5 + rnd() * .2, delay: i * .008, arc: (rnd() - .5) * 40 }); }
+function suck(p) { for (let i = 0; i < 18; i++) spark({ x: p.x + (rnd() - .5) * 30, y: p.y + (rnd() - .5) * 30, tx: CAM.x, ty: CAM.y, seek: 1, d: .45 + rnd() * .2 }); }
+function burstAt(el) { const r = el.getBoundingClientRect(); for (let i = 0; i < 16; i++) { const a = rnd() * 6.283; spark({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, d: .5 }); } }
+// ljuset färdas från reglaget upp till lampan (kameran), och ringen blir starkare
+function lightTo(el, up) { const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: el.x, top: el.y, width: 0, height: 0 }, s = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  for (let i = 0; i < 14; i++) spark(up ? { x: s.x, y: s.y, tx: CAM.x, ty: CAM.y, seek: 1, d: .45 + rnd() * .15, delay: i * .015, c: [255, 215, 150], arc: (rnd() - .5) * 30 } : { x: CAM.x, y: CAM.y, tx: s.x + (rnd() - .5) * 20, ty: s.y, seek: 1, d: .45, delay: i * .015, c: [255, 215, 150] }); }
+function lampOffFx() { for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, R = 30 + rnd() * 60; spark({ x: CAM.x + Math.cos(a) * R, y: CAM.y + 20 + Math.sin(a) * R, tx: CAM.x, ty: CAM.y, seek: 1, d: .5, c: [255, 215, 150] }); } }
+// Stjärnan ritas en gång till en bild med glöd, sedan bara kopieras den. Ingen dyr skugga i varje bildruta.
+const starImg = (() => { const S = 64, c = document.createElement('canvas'); c.width = c.height = S * 2; const x = c.getContext('2d'); x.translate(S, S);
+  const glow = x.createRadialGradient(0, 0, 0, 0, 0, S); glow.addColorStop(0, 'rgba(150,140,255,.55)'); glow.addColorStop(.35, 'rgba(150,140,255,.15)'); glow.addColorStop(1, 'rgba(150,140,255,0)'); x.fillStyle = glow; x.fillRect(-S, -S, S * 2, S * 2);
+  const s = S * .42, gr = x.createLinearGradient(-s, -s, s, s); gr.addColorStop(0, '#4285f4'); gr.addColorStop(.5, '#9b72cb'); gr.addColorStop(1, '#d96570'); x.fillStyle = gr; x.beginPath();
+  for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2; x.lineTo(Math.cos(an) * s, Math.sin(an) * s); x.quadraticCurveTo(0, 0, Math.cos(an + Math.PI / 2) * s, Math.sin(an + Math.PI / 2) * s); } x.fill(); return c; })();
+function star(ctx, x, y, s, rot, a) { if (s < .3 || a < .01) return; const z = s / (64 * .42) * 64; ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(starImg, -z, -z, z * 2, z * 2); ctx.restore(); }
+// punkt längs kortets kant, räknat från mitten upptill
+function edge(G, d) { const r = G.r, per = 2 * (G.w + G.h - 4 * r) + 2 * Math.PI * r; d = ((d % per) + per) % per;
+  const segs = [[G.w / 2 - r, 'L', G.x + G.w / 2, G.y, 1, 0], [Math.PI * r / 2, 'A', G.x + G.w - r, G.y + r, -Math.PI / 2], [G.h - 2 * r, 'L', G.x + G.w, G.y + r, 0, 1], [Math.PI * r / 2, 'A', G.x + G.w - r, G.y + G.h - r, 0], [G.w - 2 * r, 'L', G.x + G.w - r, G.y + G.h, -1, 0], [Math.PI * r / 2, 'A', G.x + r, G.y + G.h - r, Math.PI / 2], [G.h - 2 * r, 'L', G.x, G.y + G.h - r, 0, -1], [Math.PI * r / 2, 'A', G.x + r, G.y + r, Math.PI], [G.w / 2 - r, 'L', G.x + r, G.y, 1, 0]];
+  for (const s of segs) { if (d <= s[0]) return s[1] === 'L' ? [s[2] + s[4] * d, s[3] + s[5] * d] : [s[2] + Math.cos(s[4] + d / r) * r, s[3] + Math.sin(s[4] + d / r) * r]; d -= s[0]; }
+  return [G.x + G.w / 2, G.y]; }
+const perim = G => 2 * (G.w + G.h - 4 * G.r) + 2 * Math.PI * G.r;
+// kanten räknas ut en gång per kort, inte i varje bildruta
+let edgeCache = null;
+function edgePts(G) { const key = [G.x, G.y, G.w, G.h, G.r].join(); if (edgeCache && edgeCache.key === key) return edgeCache; const per = perim(G), pts = [];
+  for (let d = 0; d <= per / 2; d += 4) pts.push([edge(G, d), edge(G, -d)]); return edgeCache = { key, pts, grad: null }; }
+function ribbon(G, f, a) { // två band från halsen som möts nertill och ritar upp kortet
+  if (f <= 0 || a <= 0) return; const E = edgePts(G), n = Math.max(1, Math.floor(E.pts.length * clamp(f, 0, 1)));
+  if (!E.grad) { E.grad = g.createLinearGradient(G.x, G.y, G.x + G.w, G.y + G.h); E.grad.addColorStop(0, '#4285f4'); E.grad.addColorStop(.5, '#9b72cb'); E.grad.addColorStop(1, '#d96570'); }
+  g.save(); g.strokeStyle = E.grad; g.lineCap = 'round';
+  for (const [lw, al] of [[7, .18], [2.4, 1]]) { g.lineWidth = lw; g.globalAlpha = a * al; for (let side = 0; side < 2; side++) { g.beginPath(); for (let i = 0; i < n; i++) { const p = E.pts[i][side]; i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } g.stroke(); } }
+  g.restore();
+  for (let side = 0; side < 2; side++) { const p = E.pts[n - 1][side]; if (rnd() < .6) spark({ x: p[0], y: p[1], vx: (rnd() - .5) * .8, vy: (rnd() - .5) * .8, d: .5, s: 1.3 }); star(g, p[0], p[1], 5, performance.now() / 300, a); } }
+
+// vad ringen runt kameran visar för varje sak
+function ringSpec(t) {
+  const c = x => () => x;
+  if (t === 'timer') return { fr: st.timer.left / st.timer.total, c: c([255, 225, 184]), amp: .85, dR: 0 };
+  if (t === 'ladd') return { fr: st.ladd.pct / 100, c: c([122, 240, 184]), amp: .85, dR: 0 };
+  if (t === 'musik') return { fr: 1, c: gem, amp: .85, dR: beatEnv * 4 };
+  if (t === 'lampa') return { fr: 1, c: c([255, 215, 150]), amp: .35 + st.lampa.lvl * .13, dR: 0 };
+  if (t === 'nav') return { fr: st.nav.start ? 1 - st.nav.dist / st.nav.start : 1, c: c([138, 180, 248]), amp: .9, dR: 0 };
+  if (t === 'share') return { fr: st.share.pct / 100, c: st.share.done ? c([122, 240, 184]) : gem, amp: .9, dR: 0 };
+  if (t === 'gemini') { const n = performance.now(), v = st.gemini.t < 2.6 ? .5 + .5 * Math.abs(Math.sin(n / 111) * Math.sin(n / 270)) : 0; return { fr: 1, c: gem, amp: .9, dR: v * 5 }; }
+  if (t === 'rec') return { fr: 1, c: c([242, 139, 130]), amp: .45 + .4 * Math.abs(Math.sin(performance.now() / 600)), dR: 0 };
+  if (t === 'mote') return { fr: st.mote.left / 600, c: c([215, 174, 251]), amp: .85, dR: 0 };
+  return { fr: 1, c: gem, amp: .8, dR: 0 };
+}
+// ================= VARJE BILDRUTA =================
+// Bara det som faktiskt ändrats ritas om. Står allt still ritas ingenting.
+var anim = null, anim2 = null, last = performance.now(), beatT = 0, beatEnv = 0, headT = 0, glowLamp = 0, lastKey = '', idleCleared = false;
+const txtCache = new Map();
+function setTxt(sel, v) { const list = txtCache.get(sel) || []; list.forEach(e => { if (e._v !== v) { e._v = v; e.textContent = v; } }); }
+function recache() {  ['[data-tm]', '[data-pc]', '[data-full]', '[data-pos]', '[data-tms]', '[data-pcs]', '[data-dist]', '[data-dists]', '[data-eta]', '[data-sh]', '[data-shs]', '[data-shl]', '[data-rec]', '[data-recs]', '[data-mo]', '[data-mos]', '[data-mos2]'].forEach(sel => txtCache.set(sel, [...document.querySelectorAll(sel)])); fillEl = le.querySelector('[data-fill]'); barEl = le.querySelector('[data-bar]'); barRect = null; }
+let fillEl = null, barEl = null, barRect = null;
+const beam = document.createElement('div'); beam.style.cssText = 'position:fixed;z-index:3;left:0;top:0;width:100%;height:320px;pointer-events:none;opacity:0;transition:opacity .4s;background:linear-gradient(rgba(255,214,150,.34),rgba(255,214,150,0));will-change:opacity';
+document.body.appendChild(beam);
+function frame(now) {
+  const dt = Math.min(.04, (now - last) / 1000); last = now; const T = now / 1000;
+  const has = t => items.includes(t);
+  if (has('timer') && st.timer.run) { st.timer.left = Math.max(0, st.timer.left - dt); if (st.timer.left <= 0) { st.timer.run = false; buzz([80, 60, 80]); setTimeout(() => removeItem('timer'), 1200); } }
+  if (has('musik') && st.musik.play) { st.musik.pos = (st.musik.pos + dt) % st.musik.dur; beatT += dt; if (beatT > .5) { beatT = 0; beatEnv = 1; } }
+  beatEnv *= Math.pow(.015, dt);
+  if (has('ladd')) st.ladd.pct = Math.min(100, st.ladd.pct + dt * .25);
+  if (has('nav')) { const N = st.nav; N.dist = Math.max(0, N.dist - dt * 9); if (N.dist <= 0 && N.step < NAVS.length - 1) { N.step++; N.start = N.dist = N.step === NAVS.length - 1 ? 0 : 350 + rnd() * 300; N.eta = Math.max(1, N.eta - 3); buzz([30, 60, 30]); layout(); shineCard(); } }
+  if (has('share') && !st.share.done) { st.share.pct = Math.min(100, st.share.pct + dt * 9); if (st.share.pct >= 100) { st.share.done = true; layout(); buzz([20, 40, 20]); setTimeout(() => removeItem('share'), 1800); } }
+  if (has('gemini')) { const b0 = st.gemini.t; st.gemini.t += dt; const g2 = st.gemini.t; if ((b0 < 1.2) !== (g2 < 1.2) || (b0 < 2.6) !== (g2 < 2.6) || (b0 < 3.6) !== (g2 < 3.6)) layout(); const ga = le.querySelector('[data-ga]'); if (ga) { const n = Math.floor(clamp((g2 - 3.6) / 2.4, 0, 1) * GA.length); if (ga._n !== n) { ga._n = n; ga.textContent = GA.slice(0, n); } } }
+  if (has('rec')) st.rec.t += dt;
+  if (has('mote')) st.mote.left = Math.max(0, st.mote.left - dt * 4);
+  // text: ändras bara när värdet ändras
+  const tl = Math.ceil(st.timer.left); setTxt('[data-tm]', mmss(tl)); setTxt('[data-tms]', Math.floor(tl / 60) + ':' + two(tl % 60));
+  const pc = Math.floor(st.ladd.pct); setTxt('[data-pc]', pc + ' %'); setTxt('[data-pcs]', pc + '%'); setTxt('[data-full]', fullIn()); setTxt('[data-pos]', mmss(st.musik.pos));
+  const dm = st.nav.dist, fin = st.nav.step === NAVS.length - 1; setTxt('[data-dist]', fin ? 'Framme' : (dm >= 1000 ? (dm / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(dm / 10) * 10 + ' m')); setTxt('[data-dists]', fin ? 'Framme' : Math.round(dm / 10) * 10 + ' m'); setTxt('[data-eta]', fin ? 'Du är framme' : 'Framme om ' + st.nav.eta + ' min');
+  setTxt('[data-sh]', Math.floor(st.share.pct) + ' %'); setTxt('[data-shs]', Math.floor(st.share.pct) + '%'); setTxt('[data-shl]', st.share.done ? 'Klart' : Math.ceil((100 - st.share.pct) / 9) + ' s kvar');
+  setTxt('[data-rec]', mmss(st.rec.t)); setTxt('[data-recs]', mmss(st.rec.t)); const mm = Math.ceil(st.mote.left / 60); setTxt('[data-mo]', mm > 0 ? 'om ' + mm + ' min' : 'nu'); setTxt('[data-mos]', mm + ' min'); setTxt('[data-mos2]', mm + 'm');
+  const bp = $('#bp'); if (bp._v !== pc) { bp._v = pc; bp.textContent = pc; }
+  let frac = 0; if (fillEl && primary) { frac = primary === 'timer' ? st.timer.left / st.timer.total : primary === 'musik' ? st.musik.pos / st.musik.dur : primary === 'share' ? st.share.pct / 100 : st.ladd.pct / 100; fillEl.style.transform = `scaleX(${frac.toFixed(4)})`; }
+  // lampans ljuskägla är ett vanligt element: bara opaciteten ändras
+  const lampOn = has('lampa') && !appMode; glowLamp = lampOn ? st.lampa.lvl / 5 : 0; const bo = (glowLamp * .95).toFixed(2); if (beam._v !== bo) { beam._v = bo; beam.style.opacity = bo; beam.style.top = CAM.y + 'px'; beam.style.clipPath = `polygon(${CX - 8}px 0,${CX + 8}px 0,${CX + 90 + glowLamp * 110}px 100%,${CX - 90 - glowLamp * 110}px 100%)`; }
+
+  const isSlim = shownG && shownG.slim && shown, ringT = primary || items[0];
+  const musicLive = shown && primary === 'musik' && st.musik.play && !toast && shownG && !shownG.slim;
+  // ringens läge ändras sällan: rita bara om när något syns förändras
+  const voice = has('gemini') && st.gemini.t < 2.6;
+  const TR = toast && TOASTS[toast].ring ? TOASTS[toast] : null;
+  const ringKey = [mini, items.join(), ringT, isSlim, shown, toast, ind.mic, ind.cam, ...items.map(t => Math.round(ringSpec(t).fr * 48)), st.lampa.lvl].join('|');
+  const busy = P.length || anim || anim2 || musicLive || (expanded && fillEl && !toast) || beatEnv > .02 || voice || has('rec');
+  if (!busy && ringKey === lastKey && idleCleared) { requestAnimationFrame(frame); return; }
+  lastKey = ringKey; idleCleared = !busy;
+
+  g.clearRect(0, 0, W, H);
+  // aura runt kameran: visar huvudsakens läge (tid kvar, laddning, takt, lampans styrka)
+  const dotAt = (c, a, R, on, amp, big) => { g.fillStyle = rgba(on ? c : [255, 255, 255], on ? amp : .1); g.beginPath(); g.arc(CAM.x + Math.cos(a) * R, CAM.y + Math.sin(a) * R, on ? (big || 1.5) : 1, 0, 6.283); g.fill(); };
+  if (TR) { // korta besked med färg: ringen lyser i beskedets färg (grön betalning, rött lågt batteri)
+    for (let i = 0; i < 48; i++) { const u = i / 48; dotAt(TR.ring, -Math.PI / 2 + u * 6.283, 21, u < (TR.frac ?? 1), .95); }
+  } else if (mini && items.length) { const N = 54, n = items.length;
+    for (let i = 0; i < N; i++) { const u = i / N, k = Math.floor(u * n), t = items[k], lu = (u * n) - k; if (lu > .86) continue; const S = ringSpec(t);
+      dotAt(S.c(lu), -Math.PI / 2 + u * 6.283, 21 + S.dR, lu / .86 < S.fr, .85, 1.6); }
+  } else if (ringT && shown && !isSlim) { const S = ringSpec(ringT);
+    for (let i = 0; i < 48; i++) { const u = i / 48; dotAt(S.c(u), -Math.PI / 2 + u * 6.283, 21 + S.dR, u < S.fr, S.amp); }
+  }
+  // kamera eller mikrofon används: en liten prick bredvid kameran, grön för kamera och orange för mikrofon
+  { const bx = isSlim ? CX + 72 : CX + 32; let o = 0; [['cam', [129, 201, 149]], ['mic', [253, 186, 116]]].forEach(([k, c]) => { if (!ind[k]) return; g.fillStyle = rgba(c, 1); g.beginPath(); g.arc(bx + o, CAM.y, 3.2, 0, 6.283); g.fill(); o += 9; }); }
+  // musiken: en våg under kortet som rör sig i takt
+  if (musicLive) { const G = shownG, y0 = G.y + G.h + 10; g.save(); g.lineWidth = 1.6;
+    if (!G._wg) { G._wg = g.createLinearGradient(G.x, 0, G.x + G.w, 0); G._wg.addColorStop(0, 'rgba(66,133,244,0)'); G._wg.addColorStop(.3, 'rgba(66,133,244,.7)'); G._wg.addColorStop(.6, 'rgba(155,114,203,.7)'); G._wg.addColorStop(1, 'rgba(217,101,112,0)'); }
+    g.strokeStyle = G._wg;
+    for (let l = 0; l < 3; l++) { g.beginPath(); for (let x = G.x + 10; x <= G.x + G.w - 10; x += 6) { const u = (x - G.x) / G.w, y = y0 + Math.sin(u * 14 + T * (2 + l) + l * 2) * (2 + beatEnv * 7) * Math.sin(u * Math.PI) * (1 - l * .25); x === G.x + 10 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+    g.restore(); }
+  // förloppet: gnistor vid förloppets spets visar "nu"
+  if (expanded && fillEl && barEl && !toast) { headT += dt; if (headT > .09) { headT = 0; if (!barRect) barRect = barEl.getBoundingClientRect(); spark({ x: barRect.left + barRect.width * frac, y: barRect.top + 3, vx: -.4 - rnd() * .6, vy: (rnd() - .5) * .6, d: .6, s: 1.2, c: primary === 'ladd' ? [122, 240, 184] : gem(frac) }); } }
+  // Gemini-stjärnan: föds i kameran och ritar upp kortet, eller tar det tillbaka
+  if (anim) { const p = (now - anim.t0) / 1000, G = anim.G;
+    if (anim.k === 'in') { if (p < .3) star(g, CAM.x, CAM.y + 6 + 20 * ease(p / .3), 10 * ease(p / .25), p * 6, 1); ribbon(G, ease((p - .22) / .55), p < .85 ? 1 : 1 - (p - .85) / .25); if (p > 1.1) anim = null; }
+    else { ribbon(G, 1 - ease(p / .45), 1); if (p > .4) star(g, CAM.x, CAM.y + 26 * (1 - ease((p - .4) / .35)), 9 * (1 - ease((p - .55) / .3)), p * 6, 1); if (p > .95) anim = null; } }
+  if (anim2) { const p = (now - anim2.t0) / 1000, G = shownG; if (G) { const tx = G.slim ? G.x + 20 : G.x + 30, ty = G.slim ? G.y + 13 : G.y + 26, q = ease(p / .45); star(g, CAM.x + (tx - CAM.x) * q, CAM.y + (ty - CAM.y) * q, 9 * (1 - ease((p - .3) / .2)) + .01, p * 8, 1);
+      if (p > .42 && !anim2.b) { anim2.b = 1; for (let i = 0; i < 22; i++) { const a = rnd() * 6.283; spark({ x: tx, y: ty, vx: Math.cos(a) * 2, vy: Math.sin(a) * 1.4, d: .55 }); } } } if (p > .7) anim2 = null; }
+  // gnistorna
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (let i = P.length - 1; i >= 0; i--) { const s = P[i]; if (s.delay > 0) { s.delay -= dt; continue; } s.k += dt / s.d; if (s.k >= 1) { P[i] = P[P.length - 1]; P.pop(); continue; }
+    let x, y; if (s.seek) { const e = ease(s.k), m = Math.sin(s.k * Math.PI) * (s.arc || 0); x = s.x + (s.tx - s.x) * e + m; y = s.y + (s.ty - s.y) * e; } else { s.x += s.vx * dt * 60; s.y += s.vy * dt * 60; s.vx *= .96; s.vy *= .96; x = s.x; y = s.y; }
+    g.globalAlpha = (s.k < .2 ? s.k / .2 : 1 - (s.k - .2) / .8) * .95; g.fillStyle = rgba(s.c, 1);
+    if (s.star) { const z = s.s * 2; g.beginPath(); g.moveTo(x, y - z); g.quadraticCurveTo(x, y, x + z, y); g.quadraticCurveTo(x, y, x, y + z); g.quadraticCurveTo(x, y, x - z, y); g.quadraticCurveTo(x, y, x, y - z); g.fill(); }
+    else g.fillRect(x - s.s, y - s.s, s.s * 2, s.s * 2); }
+  if (P.length > 400) P.length = 400;
+  g.restore();
+  requestAnimationFrame(frame);
+}
+
+// ================= PANELEN =================
+function setHow() {
+  $('#how').innerHTML = toast ? 'Ett kort besked: kortet breddas en stund och går sedan tillbaka. Färgade besked tänder också ringen runt kameran.'
+    : !primary ? '<b>Sätt i laddaren, starta timer eller musik.</b> En Gemini-stjärna föds i kameran och ritar upp glaskortet.'
+    : mini ? 'Gömd: inga bubblor, bara ringen runt kameran. Den delas i en bit per sak, i sakens färg. <b>Tryck på kameran</b> för att ta fram dappri igen.'
+    : appMode && !expanded ? 'Läsläge: allt krymper till en smal remsa runt kameran, i statusraden. Inget ligger över texten. <b>Tryck på remsan</b> för att fälla ut.'
+    : expanded ? 'Utfälld. <b>Tryck utanför</b> eller <b>svep uppåt</b> för att fälla ihop.'
+    : primary === 'gemini' ? 'Gemini: ringen runt kameran rör sig med rösten medan den lyssnar, sedan skrivs svaret ut. <b>Tryck</b> för att läsa hela svaret.'
+    : primary === 'nav' ? 'Vägbeskrivning: ringen fylls blått när nästa sväng närmar sig. Mobilen vibrerar vid varje sväng.'
+    : primary === 'lampa' ? 'Lampan: <b>dra i sidled</b> på kortet för styrka, <b>svep uppåt</b> eller tryck på av-knappen för att släcka. Tryck för reglage.'
+    : '<b>Tryck</b> för att fälla ut. <b>Svep i sidled</b> för att byta, <b>svep uppåt</b> för att gömma. Ringen runt kameran visar tid kvar eller laddning.';
+}
+document.querySelectorAll('#ui [data-a]').forEach(b => b.onclick = () => {
+  const a = b.dataset.a; if (demoOn) return; if (a === 'demo') return demo();
+  if (a === 'app') { appMode = !appMode; expanded = false; mini = false; layout(); return; }
+  if (a === 'mic' || a === 'kam') { const k = a === 'mic' ? 'mic' : 'cam'; ind[k] = !ind[k]; b.classList.toggle('on', ind[k]); lastKey = ''; if (ind[k]) showToast(a); return; }
+  if (a === 'betalt' || a === 'lagt') return showToast(a);
+  if (a === 'ur') { removeItem('ladd'); setTimeout(() => showToast('ur'), 350); return; }
+  if (a === 'buds' || a === 'tyst') { if (a === 'tyst') $('#mute').style.display = $('#mute').style.display === 'none' ? '' : 'none'; return showToast(a); }
+  if (a === 'lampa') { if (!items.includes('lampa')) { st.lampa.lvl = 3; addItem('lampa'); } else $('#how').innerHTML = 'Lampan lyser redan. Justera eller släck den i dappri.'; return; }
+  if (items.includes(a)) removeItem(a); else { if (a === 'timer') Object.assign(st.timer, { left: 300, total: 300, run: true }); if (a === 'musik') st.musik.play = true; if (a === 'nav') Object.assign(st.nav, { dist: 240, start: 300, step: 0, eta: 12 }); if (a === 'share') Object.assign(st.share, { pct: 0, done: false }); if (a === 'gemini') st.gemini.t = 0; if (a === 'rec') st.rec.t = 0; if (a === 'mote') st.mote.left = 600; addItem(a); }
+});
+let demoOn = false;
+function demo() {
+  demoOn = true; const btn = $('[data-a=demo]'); btn.textContent = 'Demon spelas…'; const say = t => $('#how').innerHTML = t;
+  [...items].forEach(removeItem); expanded = false;
+  const S = [[900, () => { say('Hörlurarna ansluts: ett kort besked.'); showToast('buds'); }],
+    [4000, () => { say('Laddaren sätts i: ringen runt kameran fylls grönt.'); st.ladd.pct = 64; addItem('ladd'); }],
+    [6200, () => { say('En timer startar: ringen töms i takt med tiden.'); Object.assign(st.timer, { left: 540, total: 540, run: true }); addItem('timer'); }],
+    [8400, () => { say('Tryck: kortet fälls ut.'); setExp(true); }], [11000, () => setExp(false)],
+    [11800, () => { say('Musik: vågen under kortet går i takt.'); st.musik.play = true; addItem('musik'); }], [13800, () => setExp(true)], [16400, () => setExp(false)],
+    [17200, () => { say('Samsung-knappen tänder baklampan.'); st.lampa.lvl = 2; addItem('lampa'); }], [18600, () => { setExp(true); say('Reglaget: ljuset färdas upp till lampan.'); }],
+    [19600, () => setLvl(3, le.querySelector('.th'))], [20200, () => setLvl(4, le.querySelector('.th'))], [20800, () => setLvl(5, le.querySelector('.th'))],
+    [22200, () => { say('Släck: ljuset sugs in i kameran.'); removeItem('lampa'); }], [23600, () => { setExp(false); say('Svep uppåt: gömt, bara ringen syns.'); mini = true; layout(); }],
+    [26200, () => { mini = false; primary = 'timer'; layout(); }], [27400, () => { demoOn = false; btn.textContent = '▶ Spela demo'; setHow(); }]];
+  S.forEach(([ms, f]) => setTimeout(f, ms));
+}
+window.__s = () => ({ items, primary, expanded, mini, toast });
+window.__exp = t => { if (items.includes(t)) { primary = t; mini = false; } setExp(true); layout(); };
+$('#more').addEventListener('pointerdown', e => e.stopPropagation()); $('#more').addEventListener('click', e => { e.stopPropagation(); const hidden = items.filter(t => t !== primary && !bubs[t]); if (hidden[0]) { switchTo(hidden[0]); layout(); } });
+$('#ringhit').addEventListener('click', e => { e.stopPropagation(); mini = false; layout(); });
+layout(); requestAnimationFrame(frame);
+setTimeout(() => { st.ladd.pct = 82; addItem('ladd'); }, 500);
+setTimeout(() => addItem('timer'), 1800);
+}
+</script>
+</body>
+</html>

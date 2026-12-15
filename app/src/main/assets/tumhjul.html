@@ -257,6 +257,7 @@ function layout() {
     setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
   }
   G = N; document.body.classList.toggle('hid', !N); setLit();
+  if (!N) [card, halo].forEach(e => e.classList.remove('flare')); // gömt: inget sken får frysa kvar runt kameran
   wheelPlace(true);
   const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
   privDots(); upd(); reportHit(); dirty = true; wake();

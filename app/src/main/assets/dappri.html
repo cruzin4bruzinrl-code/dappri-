@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;transition:
 .art{width:42px;height:42px;flex:none;border-radius:13px;background:#54607e center/cover}
 .cm{flex:1;overflow:hidden}.cm b,.cm span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm b{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}.cm span{font-size:13px;color:var(--dim)}
 .qb{height:46px;min-width:46px;border-radius:23px;flex:none;display:grid;place-items:center;background:var(--gb);color:#fff;font-weight:600;font-size:14px}.qb.t{padding:0 16px}.qb.stop{background:#8c2f28}
-.rw{position:fixed;z-index:5;left:0;top:0;height:48px;border-radius:24px;display:flex;align-items:center;gap:9px;padding:0 17px 0 13px;font-weight:600;white-space:nowrap;max-width:min(270px,76vw);opacity:0;pointer-events:none;transition:none}.rw em{font-style:normal;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}.rw span{overflow:hidden;text-overflow:ellipsis}.rw .art{width:26px;height:26px;border-radius:8px;margin-left:-3px}.rw.hot{color:var(--fill)}body.open .rw{pointer-events:auto}
+.rw{position:fixed;z-index:5;left:0;top:0;height:48px;border-radius:24px;display:flex;align-items:center;gap:9px;padding:0 17px 0 13px;font-weight:600;white-space:nowrap;max-width:min(270px,76vw);opacity:0;pointer-events:none;transition:none}.rw em{font-style:normal;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}.rw span,.rw em{overflow:hidden;text-overflow:ellipsis}.rw span{flex:0 1 auto}.rw em{flex:1 1 0}.rw .art{width:26px;height:26px;border-radius:8px;margin-left:-3px}.rw.hot{color:var(--fill)}body.open .rw{pointer-events:auto}
 /* stora vyn */
 #scene .pic{position:absolute;left:0;right:0;top:0;height:70%;background:center/cover;-webkit-mask:linear-gradient(180deg,#000 48%,transparent);mask:linear-gradient(180deg,#000 48%,transparent)}
 #scene .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 34%,rgba(var(--scrim),.88) 88%)}
@@ -326,11 +326,11 @@ void main(){
     // vätskans nivå: stående (0,1) eller liggande (2,3), blå eller varm
     if(L.w>.01){bool hz=L.z>1.5;float wm=hz?L.z-2.:L.z,s=hz?p.y/30.:p.x/52.;
       float e=(vn(vec2(s+T*.8,T*.55))-.5)*2.*L.y+(vn(vec2(s*2.1-T*1.1,9.))-.5)*L.y*.7,q=hz?L.x+e-p.x:p.y-L.x-e;
-      float f=smoothstep(-.8,.8,q)*L.w,dp=clamp(q/(hz?120.:170.),0.,1.);
+      float fi=L.w*(hz?smoothstep(-2.,3.,p.y-C.y+C.w):1.),f=smoothstep(-.8,.8,q)*fi,dp=clamp(q/(hz?120.:170.),0.,1.);
       vec3 lo=mix(vec3(.07,.19,.50),vec3(.52,.29,.08),wm),hi=mix(vec3(.13,.36,.82),vec3(.86,.55,.20),wm);
       lo=mix(lo,mix(vec3(.62,.75,1.),vec3(1.,.80,.46),wm),th);hi=mix(hi,mix(vec3(.80,.88,1.),vec3(1.,.91,.72),wm),th);
       b=mix(b,mix(hi,lo,dp),f*(hz?mix(.62,.75,th):.88));
-      b+=exp(-abs(q)/1.6)*L.w*step(0.,q+3.)*mix(vec3(.30,.50,.62),vec3(.45,.34,.18),wm)*mix(.8,.12,th);
+      b+=exp(-abs(q)/1.6)*fi*step(0.,q+3.)*mix(vec3(.30,.50,.62),vec3(.45,.34,.18),wm)*mix(.8,.12,th);
       float cc=vn(p/38.+vec2(T*.3,-T*.45)+vn(p/60.-T*.2)*1.6);b+=f*pow(1.-abs(cc*2.-1.),7.)*(hz?.05:.10)*mix(1.,.8,th);}
     // ljus som rinner i vätskan
     vec2 q=p/74.;float w1=vn(q+vec2(T*.55,-T*.38)),w2=vn(q*1.35+vec2(-T*.42,T*.5)+w1*1.7);

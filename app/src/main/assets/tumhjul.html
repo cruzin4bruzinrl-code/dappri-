@@ -9,28 +9,13 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#fff;font:15px/1.3 GSF,Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0}
-#card{position:fixed;z-index:5;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;touch-action:none;contain:layout paint style;
-  background:linear-gradient(180deg,#1e1f24,#131418);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.06),0 10px 28px rgba(0,0,0,.45);
-  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out),opacity .22s,transform .4s var(--spr)}
-#card.nt,#halo.nt{transition:none}
-#lit{position:absolute;inset:0;pointer-events:none;opacity:var(--lit,0);transition:opacity .9s ease-out;
-  background:radial-gradient(75% 46px at 50% 100%,rgba(170,232,255,1),rgba(96,170,250,.85) 32%,rgba(44,100,190,.45) 62%,rgba(30,60,140,0) 100%),
-  radial-gradient(24% 40px at 6% 92%,rgba(100,180,255,.75),transparent 100%),radial-gradient(24% 40px at 94% 92%,rgba(100,180,255,.75),transparent 100%),
-  linear-gradient(0deg,rgba(150,225,255,.9),rgba(150,225,255,0) 4px)}
-#card.flare #lit{animation:flare 2.6s cubic-bezier(.3,.6,.3,1)}
-@keyframes flare{0%{opacity:0;transform:translateY(30%)}15%{opacity:1;transform:none}50%{opacity:.85}100%{opacity:var(--lit,0)}}
-/* skenet runt kortet (::after) och den mjuka kanten medan ytan öppnas (::before) */
-#halo{position:fixed;z-index:4;left:0;top:0;pointer-events:none;
-  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out)}
-#halo::before,#halo::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0}
-#halo::before{inset:-3px;background:#191a1f;filter:blur(9px)}
-#halo::after{opacity:var(--lit,0);transition:opacity .9s ease-out;box-shadow:0 10px 34px 6px rgba(40,120,255,.6),0 18px 46px rgba(70,190,255,.35)}
-#halo.flare::after{animation:hflare 2.6s cubic-bezier(.3,.6,.3,1)}@keyframes hflare{0%{opacity:0}15%{opacity:1}50%{opacity:.8}100%{opacity:var(--lit,0)}}
-#halo.soft::before{animation:soft .62s ease-out}@keyframes soft{0%,30%{opacity:1}100%{opacity:0}}
-#card>.L{z-index:1}
-.L{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .22s}
-#card[data-m=strip] #strip,#card[data-m=slim] #slim,#card[data-m=exp] #exp,#card[data-m=toast] #tst,#card[data-m=dial] #dial{opacity:1;pointer-events:auto;transition:opacity .3s .08s}
+/* själva ytan ritas som vätska i #liq (WebGL). Kortet här är bara innehållet, och följer samma fjädrar */
+#liq{position:fixed;left:0;top:0;width:100%;z-index:4;pointer-events:none}
+#card{position:fixed;z-index:5;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;touch-action:none;contain:layout paint style;will-change:width,height,left,top}
+#card.flat{background:linear-gradient(180deg,#1e1f24,#131418);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.06),0 10px 28px rgba(0,0,0,.45)}
+#in{position:absolute;top:0;left:50%}
+.L{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transform:translateY(-7px) scale(.965);filter:blur(5px);transition:opacity .13s,transform .2s,filter .2s}
+#card[data-m=strip] #strip,#card[data-m=slim] #slim,#card[data-m=exp] #exp,#card[data-m=toast] #tst,#card[data-m=dial] #dial{opacity:1;pointer-events:auto;transform:none;filter:none;transition:opacity .3s .15s,transform .5s .13s var(--spr),filter .3s .15s}
 /* hjulet */
 #strip{height:58px;-webkit-mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
 #row{position:absolute;left:0;top:0;height:58px;will-change:transform}
@@ -58,7 +43,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #slim .ic,#slim img.ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
 .eq{display:inline-flex;gap:2.5px;align-items:center;height:12px}.eq i{width:3px;height:3px;border-radius:50%;background:#a8c7fa;animation:eq 1s ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.8s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.4s}
 .eq.off i{animation:none;opacity:.5}@keyframes eq{0%,100%{transform:translateY(2px)}50%{transform:translateY(-2px)}}
-body.hid *,body.hid #halo::before,body.hid #halo::after{animation-play-state:paused!important}
+body.hid *{animation-play-state:paused!important}
 /* utfällt */
 #exp{padding:16px 18px 16px}
 .row{display:flex;align-items:center;gap:10px}
@@ -103,25 +88,24 @@ body.hid *,body.hid #halo::before,body.hid #halo::after{animation-play-state:pau
 .priv{position:fixed;z-index:6;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;transition:left .4s var(--spr),opacity .3s;pointer-events:none}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 .rec{width:9px;height:9px;border-radius:50%;background:#f28b82;animation:rp 1.2s ease-in-out infinite;flex:none}@keyframes rp{50%{opacity:.3}}
-@media (prefers-reduced-motion:reduce){#card,.slot,.lv{transition:opacity .2s!important}}
+@media (prefers-reduced-motion:reduce){.L,.slot,.lv{transition:opacity .2s!important;transform:none;filter:none}}
 </style>
 </head>
 <body>
 <div id="wash"></div>
-<div id="halo"></div>
-<div id="card" data-m=""><i id="lit"></i>
+<canvas id="liq"></canvas>
+<div id="card" data-m=""><div id="in">
   <div id="strip" class="L"><div id="row"></div><div id="dots"></div></div>
   <div id="slim" class="L"></div>
   <div id="exp" class="L"></div>
   <div id="tst" class="L"></div>
   <div id="dial" class="L"><canvas></canvas><div class="dl"></div></div>
-</div>
+</div></div>
 <i class="priv" id="pc" style="background:#81c995;opacity:0"></i><i class="priv" id="pm" style="background:#fdba74;opacity:0"></i>
 <canvas id="fx"></canvas>
 <script>
 (() => {
 const $ = s => document.querySelector(s);
-const halo = document.getElementById('halo');
 const card = $('#card'), row = $('#row'), slimEl = $('#slim'), expEl = $('#exp'), tstEl = $('#tst'), dialEl = $('#dial'), dotsEl = $('#dots'), fx = $('#fx'), g = fx.getContext('2d');
 const B = window.Bridge || { ready() {}, hit() {}, act() {}, lamp() {} };
 const rnd = Math.random, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), two = n => String(n).padStart(2, '0');
@@ -171,7 +155,7 @@ let W = innerWidth, H = innerHeight, CAM = { x: innerWidth / 2, y: 17, r: 6 }, S
 let S = { locked: false, hide: true, media: null, lives: [], lamp: null, priv: {} };
 let items = [], primary = null, expanded = false, mini = false, toast = null, dial = null, G = null, shown = false;
 const at0 = Date.now();
-function size() { W = innerWidth; H = innerHeight; fx.width = W * DPR; fx.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); Z = Math.max(SB, CAM.y + CAM.r + 4) + 8; }
+function size() { W = innerWidth; H = innerHeight; fx.width = W * DPR; fx.height = H * DPR; FL.size(); g.setTransform(DPR, 0, 0, DPR, 0, 0); Z = Math.max(SB, CAM.y + CAM.r + 4) + 8; }
 
 function kindOf(l) { const m = { Timer: 'timer', Alarm: 'alarm', Navigering: 'nav', Laddar: 'ladd', 'Möte': 'mote', 'Skärminspelning': 'rec', Tidtagarur: 'timer', Stoppur: 'timer', Nedladdning: 'dl' }; return m[l.label] || 'live'; }
 const mediaPos = () => { const m = S.media; if (!m) return 0; const p = m.pos + (m.playing ? (Date.now() - (m.sent || at0)) : 0); return m.dur > 0 ? clamp(p, 0, m.dur) : Math.max(0, p); };
@@ -215,7 +199,7 @@ function apply(s) {
   (s.lives || []).forEach(l => next.push({ id: 'l:' + l.key, type: 'live', l }));
   if (s.media) next.push({ id: 'musik', type: 'musik', m: s.media });
   const oldIds = items.map(i => i.id), added = next.filter(i => !oldIds.includes(i.id)), gone = oldIds.filter(i => !next.find(n => n.id === i));
-  if (gone.length && G && shown) suck(G);
+  if (gone.length && G && shown) suck();
   items = next;
   if (added.length && oldIds.length !== 0 || added.length && !primary) { primary = added[added.length - 1].id; mini = false; }
   if (!items.find(i => i.id === primary)) primary = items.length ? items[Math.min(items.length - 1, wheel.t | 0)].id : null;
@@ -240,7 +224,6 @@ function geo() {
   return Object.assign(stripG(), { m: 'strip' });
 }
 let expH = 200, builtKey = '';
-function place(el, R) { el.style.left = R.x + 'px'; el.style.top = R.y + 'px'; el.style.width = R.w + 'px'; el.style.height = R.h + 'px'; el.style.borderRadius = R.r + 'px'; }
 function layout() {
   const it = P();
   // innehållet först (det utfällda kortet mäts efter sitt innehåll)
@@ -250,27 +233,22 @@ function layout() {
   const N = geo();
   layoutAt = performance.now();
   if (N) {
-    if (!shown || !G) { // väx ut ur kameran
-      card.classList.add('nt'); halo.classList.add('nt'); const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); place(halo, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.style.opacity = 1; card.offsetWidth; card.classList.remove('nt'); halo.classList.remove('nt');
-      shown = true; if (N.m !== 'slim') emerge(N);
-    }
-    card.style.opacity = 1; card.style.transform = ''; place(card, N); place(halo, N); card.dataset.m = N.m;
+    const fresh = !shown || !G, from = G && G.m;
+    shown = true; card.dataset.m = N.m; FL.to(N, fresh, from);
+    if (fresh && N.m !== 'slim') emerge();
     if (N.m === 'strip' || N.m === 'dial') { $('#strip').style.width = N.w + 'px'; }
     if (N.m === 'slim') { slimEl.style.width = N.w + 'px'; slimEl.style.height = N.h + 'px'; }
     if (N.m === 'toast') { tstEl.style.width = N.w + 'px'; tstEl.style.height = N.h + 'px'; }
   } else if (shown) { // tillbaka in i kameran
-    shown = false; const r = CAM.r + 2; place(card, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); place(halo, { x: CAM.x - r, y: CAM.y - r, w: r * 2, h: r * 2, r }); card.dataset.m = '';
-    setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
+    shown = false; card.dataset.m = ''; FL.away(S.hide);
   }
   G = N; document.body.classList.toggle('hid', !N); setLit();
-  if (!N) { [card, halo].forEach(e => e.classList.remove('flare', 'soft')); for (let i = EF.length; i--;) if (!EF[i].out) EF.splice(i, 1); } // gömt: inget sken får frysa kvar runt kameran
   wheelPlace(true);
   const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
   privDots(); upd(); reportHit(); dirty = true; wake();
 }
-function flare() { [card, halo].forEach(e => { e.classList.remove('flare'); void e.offsetWidth; e.classList.add('flare'); }); }
-function setLit() { const it = P(); const v = G && it && it.type === 'musik' && S.media && S.media.playing && G.m !== 'slim' ? .42 : 0;
-  card.style.setProperty('--lit', v); halo.style.setProperty('--lit', v * .8); }
+const flare = () => FL.glow(1);
+function setLit() { const it = P(); FL.lit = G && it && it.type === 'musik' && S.media && S.media.playing && G.m !== 'slim' ? .5 : 0; }
 function reportHit() {
   const r = [];
   if (G) r.push(G.m === 'slim' ? [G.x, G.y - 4, G.w, G.h + 8] : [G.x, G.y, G.w, G.h]);
@@ -375,7 +353,7 @@ function wheelDraw() {
 let dragging = null, seeking = false, clickBlock = 0, idleT = 0;
 const tick = () => B.act('tick', '', 0);
 function poke() { clearTimeout(idleT); if (expanded) idleT = setTimeout(() => setExp(false), 8000); }
-function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) { bloom(G); flare(); } }
+function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) { ripple(); flare(); } else ripple(.7); }
 function go(id, dir) {
   if (!id || id === primary) return; primary = id; mini = false; tick();
   layout();
@@ -396,17 +374,17 @@ card.addEventListener('pointermove', e => {
   if (!d.axis || !G) return;
   if (d.axis === 'x' && G.m === 'strip') { const n = items.length; let v = d.v0 - dx / SW(); if (v < 0) v *= .3; if (v > n - 1) v = n - 1 + (v - n + 1) * .3; wheel.v = v; wheel.vel = 0;
     const ri = clamp(Math.round(v), 0, n - 1); if (ri !== d.lastI) { d.lastI = ri; tick(); } wheelDraw(); }
-  else if (d.axis === 'x') card.style.transform = `translateX(${(dx * .18).toFixed(1)}px)`;
-  else { const r = dy > 0 ? Math.min(28, dy * .22) : Math.max(-18, dy * .3); card.style.transform = `translateY(${r.toFixed(1)}px) scale(${(1 + Math.max(0, dy) / 900).toFixed(3)})`; }
+  else if (d.axis === 'x') FL.pull(dx, 0);
+  else FL.pull(0, dy);
 });
 function up(e) {
-  const d = dragging; dragging = null; if (!d) return; clearTimeout(d.hold); card.style.transform = '';
+  const d = dragging; dragging = null; if (!d) return; clearTimeout(d.hold); FL.pull(0, 0);
   const dx = e.clientX - d.x, dy = e.clientY - d.y, now = performance.now();
   if (d.held) { if (dial) endDial(); return; }
   if (!d.axis) { // tryck
     if (now - d.t > 450 || now - layoutAt < 300 || e.target.closest('[data-c],[data-go],button')) return;
     if (G && G.m === 'toast') { if (toast && toast.tap) B.act('toast', '', 0); hideToast(); return; }
-    if (G && (G.m === 'strip' || G.m === 'slim')) setExp(true);
+    if (G && (G.m === 'strip' || G.m === 'slim')) { clickBlock = now; setExp(true); } // samma tryck får inte slinka igenom till det utfällda kortet
     return;
   }
   if (!G) return;
@@ -419,9 +397,9 @@ function up(e) {
   }
   // upp och ner
   if (dy > 36 || d.vy > .5) { if (G.m === 'strip' || G.m === 'slim') setExp(true); return; }
-  if (dy < -28 || d.vy < -.5) { if (G.m === 'toast') hideToast(); else if (G.m === 'exp') setExp(false); else if (G.m === 'strip') { mini = true; tick(); suck(G); layout(); } }
+  if (dy < -28 || d.vy < -.5) { if (G.m === 'toast') hideToast(); else if (G.m === 'exp') setExp(false); else if (G.m === 'strip') { mini = true; tick(); suck(); layout(); } }
 }
-card.addEventListener('pointerup', up); card.addEventListener('pointercancel', e => { const d = dragging; dragging = null; if (d) clearTimeout(d.hold); card.style.transform = ''; if (dial) endDial(true); wheelPlace(); });
+card.addEventListener('pointerup', up); card.addEventListener('pointercancel', e => { const d = dragging; dragging = null; if (d) clearTimeout(d.hold); FL.pull(0, 0); if (dial) endDial(true); wheelPlace(); });
 card.addEventListener('click', e => {
   if (performance.now() - clickBlock < 350) return;
   const go2 = e.target.closest('[data-go]'); if (go2) { const i = idxOf(primary), j = idxOf(go2.dataset.go); go(go2.dataset.go, j > i ? 1 : -1); return; }
@@ -506,7 +484,7 @@ function drawDial() {
 function showToast(t) {
   clearTimeout(toastT); toast = t; expanded = false; dial = null;
   tstEl.innerHTML = `${(() => { const ti = TI[t.icon] || TI.bell; return `<div class="ci">${ti[0]}</div>`; })()}<div class="cm"><b>${esc(t.title)}</b><span>${esc(t.sub)}</span></div>${t.tap && t.img ? '<button class="qb t" data-c="t1">Dela</button>' : ''}${t.img ? `<div class="th" style="background-image:url(${t.img})"></div>` : ''}`;
-  const fresh = !shown; layout(); if (G) { if (!fresh) emerge(G); flare(); if (t.img) setTimeout(() => wave(tstEl.querySelector('.th')), 480); }
+  const fresh = !shown; layout(); if (G) { if (!fresh) ripple(); flare(); if (t.img) setTimeout(() => wave(tstEl.querySelector('.th')), 480); }
   toastT = setTimeout(hideToast, clamp(t.ms || 2600, 1200, 6000));
 }
 function hideToast() { if (!toast) return; clearTimeout(toastT); toast = null; layout(); }
@@ -519,7 +497,7 @@ const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const fr = x => x - Math.floor(x), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bell = (x, w) => Math.exp(-x * x / (w * w));
 const h21 = (x, y) => { x = fr(x * 123.34); y = fr(y * 456.21); const k = x * (x + 45.32) + y * (y + 45.32); return fr((x + k) * (y + k)); };
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = h21(i, j), b = h21(i + 1, j), c = h21(i, j + 1), d = h21(i + 1, j + 1); return a + (b - a) * u + (c + (d - c) * u - a - (b - a) * u) * v; };
-const COLD = ['158,191,255', '206,202,255'], WARM = ['255,206,140', '255,228,184'], WHITE = ['255,250,244', '255,255,255'];
+const WHITE = ['255,250,244', '255,255,255'];
 // alla prickar i en ruta: böjda rader, 45 graders förskjutning
 function grid(x0, y0, x1, y1, p, keep) {
   const o = [], h = p / Math.SQRT2; let odd = Math.floor(y0 / h) & 1;
@@ -530,40 +508,15 @@ function grid(x0, y0, x1, y1, p, keep) {
   return o;
 }
 const sdf = (q, R) => { const r = Math.min(R.r, R.h / 2), a = Math.abs(q.x - R.x - R.w / 2) - R.w / 2 + r, b = Math.abs(q.y - R.y - R.h / 2) - R.h / 2 + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
-const camD = q => Math.hypot(q.x - CAM.x, q.y - CAM.y);
-// Samsungs statusrad hålls fri, utom precis runt kameran
-const free = q => Math.max(ss(SB - 4, SB + 10, q.y), 1 - ss(16, 28, camD(q)));
-function ef(o) { if (CALM || S.hide || !o.p.length) return; EF.push(Object.assign({ t: 0, col: COLD, a: .9 }, o)); if (EF.length > 4) EF.shift(); wake(); }
-// kanten blommar: ljuset går ut från kameran och tänder rastret runt ytan
-function bloom(R, pw = 1.25) {
-  if (!R) return; const slim = R.m === 'slim', M = slim ? 8 : 84;
-  const p = grid(R.x - M, R.y - M, R.x + R.w + M, R.y + R.h + M, 6.6, q => { const d = sdf(q, R); q.w = (d > 0 ? Math.exp(-d / (slim ? 5 : 34)) : .75 * Math.exp(d / (slim ? 5 : 11))) * (.55 + .9 * q.n) * (slim ? 1 : free(q)) * pw; q.d = camD(q) / 1100; return q.w > .05; });
-  ef({ p, d: 1.15, e: (q, t) => { const x = t - q.d; return x <= 0 ? 0 : q.w * ss(0, .09, x) * (1 - ss(.34, .8, x)); } });
-}
-const emerge = R => { bloom(R); soft(); };
-function arrive() { if (!G) return; flare(); if (performance.now() - bloomAt > 250) bloom(G); }
-// tillbaka: samma väg baklänges, in i kameran
-function suck(R) {
-  if (!R) return; let mx = 0; const slim = R.m === 'slim', x0 = Math.min(R.x, CAM.x - 24), x1 = Math.max(R.x + R.w, CAM.x + 24), y0 = Math.min(R.y, CAM.y - 24);
-  const p = grid(x0 - 20, y0, x1 + 20, R.y + R.h + 20, 6.6, q => { const d = sdf(q, R); q.d = camD(q); q.w = Math.max(d > 0 ? Math.exp(-d / 12) : .8, q.d < 26 ? .8 : 0) * (.6 + .7 * q.n) * (slim ? (d < 6 ? 1 : 0) : free(q)); if (q.w > .06) { mx = Math.max(mx, q.d); return true; } return false; });
-  ef({ p, d: .36, out: 1, e: (q, t) => { const k = t / .36; return 1.3 * q.w * bell(q.d - (mx - 10) * (1 - k), 52) * ss(0, .1, k) * (1 - ss(.85, 1, k)); } });
-}
-// byte i hjulet: vågen följer svepet längs kanterna
-function snapFx(dir) {
-  if (!G) return; const R = G, p = grid(R.x - 30, R.y - 30, R.x + R.w + 30, R.y + R.h + 30, 6.6, q => { const d = sdf(q, R); q.w = (d > 0 ? Math.exp(-d / 16) : .7 * Math.exp(d / 9)) * (.6 + .8 * q.n) * free(q); q.d = (q.x - R.x) / R.w + .16 * (q.n - .5); return q.w > .06; });
-  ef({ p, d: .5, e: (q, t) => { const k = t / .5, f = dir > 0 ? 1.25 - 1.5 * k : -.25 + 1.5 * k; return 1.25 * q.w * bell(q.d - f, .22); } });
-}
-// tryck: en ring rakt ut från knappen
-function burst(el, warm) {
-  if (!el) return; const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, r0 = Math.min(b.width, b.height) / 2, m = r0 + 34;
-  const p = grid(cx - m, cy - m, cx + m, cy + m, 5.6, q => { q.d = Math.hypot(q.x - cx, q.y - cy); q.w = (1 - ss(r0 + 8, m, q.d)) * (.7 + .5 * q.n); return q.d > r0 - 3 && q.w > .04 && (!G || sdf(q, G) < 0); });
-  ef({ p, d: .5, col: warm ? WARM : COLD, a: .75, e: (q, t) => q.w * bell(q.d - r0 - 34 * (1 - Math.pow(1 - t / .5, 2)), 11) * (1 - ss(.3, .5, t)) * 1.3 });
-}
-// lampan släcks: varmt ljus dras in i kameran
-function lampOffFx() {
-  const p = grid(CAM.x - 120, CAM.y - 20, CAM.x + 120, CAM.y + 120, 6.6, q => { q.d = camD(q); q.w = (1 - ss(60, 118, q.d)) * (.6 + .7 * q.n) * free(q); return q.w > .05; });
-  ef({ p, d: .6, out: 1, col: WARM, e: (q, t) => q.w * 1.2 * bell(q.d - 130 * (1 - t / .56), 30) * ss(0, .08, t) });
-}
+function ef(o) { if (CALM || S.hide || !o.p.length) return; EF.push(Object.assign({ t: 0, col: WHITE, a: .9 }, o)); if (EF.length > 4) EF.shift(); wake(); }
+// Allt ljus utom det över bilder ligger i vätskan, bakom texten
+function emerge() { FL.wave({ x: CAM.x, y: CAM.y, d: 1.25, R: Math.max(330, W * .95), a: 1.35, tail: 105, lead: 26 }); FL.glow(1); }
+function ripple(a = 1) { if (G) FL.wave({ x: CAM.x, y: G.m === 'exp' ? G.y + 24 : CAM.y, d: 1.1, R: Math.max(340, G.h + 190), a: 1.2 * a, tail: 95, lead: 26 }); }
+function arrive() { if (!G) return; flare(); if (!FL.busy()) ripple(); }
+function suck() { FL.wave({ x: CAM.x, y: CAM.y, d: .46, R: 190, a: 1.7, tail: 80, lead: 34, k: 1 }); }
+function snapFx(dir) { if (!G) return; FL.wave({ x: dir > 0 ? G.x + G.w + 20 : G.x - 20, y: G.y + G.h / 2, d: .72, R: G.w + 110, a: 1.05, tail: 62, lead: 22 }); FL.nudge(-dir * 260); FL.glow(.45); }
+function burst(el) { if (!el) return; const b = el.getBoundingClientRect(); FL.wave({ x: b.left + b.width / 2, y: b.top + b.height / 2, d: .7, R: 120, a: 1.1, tail: 34, lead: 12 }); FL.glow(.35); FL.nudge(0, 70); }
+function lampOffFx() { FL.wave({ x: CAM.x, y: CAM.y, d: .6, R: 260, a: 1.3, tail: 80, lead: 30, k: 1, warm: 1 }); }
 // ny bild (låtbyte, skärmbild): ljusvågen går över bilden från över- och underkant mot mitten
 function wave(el) {
   if (!el || !el.isConnected || S.hide) return; const b = el.getBoundingClientRect(); if (b.width < 20) return;
@@ -572,8 +525,150 @@ function wave(el) {
   ef({ p, d: 1.1, col: WHITE, R, s: .8, a: .85, f: t => 1.5 - 1.75 * t / 1.1, e(q, t) { return bell(q.d - this.f(t), .4) * ss(0, .16, t) * (1 - ss(.9, 1.1, t)) * (.7 + .5 * q.n); } });
 }
 const waveArt = () => { const m = G && G.m; wave(m === 'exp' ? expEl.querySelector('.row .art') : m === 'strip' ? row.children[idxOf(primary)]?.querySelector('.art') : null); };
-let bloomAt = -1e4;
-function soft() { bloomAt = performance.now(); if (CALM) return; halo.classList.remove('soft'); void halo.offsetWidth; halo.classList.add('soft'); }
+
+// ================= VÄTSKAN =================
+// En enda yta: droppen lossnar ur kameran, faller, plattas ut och gungar till ro. Ljus och raster ligger i samma skiva.
+const GLSL = `#version 300 es
+precision highp float;out vec4 o;
+uniform vec2 S;uniform float D,T,rad,wob,op,flow,lit,sb,nr;
+uniform vec4 C,K;uniform vec3 B[2];
+uniform vec4 V[5],Q[5];
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+float sm(float a,float b,float k){if(k<.5)return min(a,b);float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float box(vec2 p){vec2 q=abs(p-C.xy)-C.zw+rad;return length(max(q,0.))+min(max(q.x,q.y),0.)-rad;}
+float body(vec2 p){float d=box(p);
+  for(int i=0;i<2;i++)if(B[i].z>.5)d=sm(d,length(p-B[i].xy)-B[i].z,20.);
+  if(K.z>.5)d=sm(d,length(p-K.xy)-K.z,K.w);
+  return d+wob*(vn(p/(34.+C.w*.34)+vec2(T*1.6,-T*1.2))-.5)*2.;}
+// ljusvågornas styrka i en punkt. push: hur vågen knuffar rastret framför sig
+vec2 waves(vec2 p,out vec2 push){float e=0.,wm=0.;push=vec2(0);
+  for(int i=0;i<5;i++){if(V[i].w<.01)continue;vec2 v=p-V[i].xy;float r=length(v)+16.*(vn(p/52.+float(i)*7.)-.5);
+    float x=(V[i].z-r)*Q[i].z,a=(x>0.?exp(-x/Q[i].x):exp(-x*x/(Q[i].y*Q[i].y)))*V[i].w;
+    e+=a;wm+=a*Q[i].w;push+=v/max(length(v),1.)*exp(-x*x/900.)*V[i].w*3.4;}
+  return vec2(e,wm);}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x,S.y*D-gl_FragCoord.y)/D;
+  float d=body(p);
+  // alla sken tonar ut till noll före dukens underkant
+  float rim=smoothstep(S.y,S.y-70.,p.y);
+  if(d>230.){o=vec4(0);return;}
+  vec4 c=vec4(0);
+  float sd=max(body(p-vec2(0,9)),0.);
+  c.a=mix(.10,.27,smoothstep(12.,30.,C.w))*exp(-sd*sd/mix(90.,330.,smoothstep(12.,30.,C.w)))*rim*op;
+  float g=(flow*.75+lit*.22)*exp(-max(d,0.)/34.)*rim*op;
+  c.rgb+=vec3(.12,.36,.95)*g*.62;c.a=max(c.a,g*.55);
+  float a=smoothstep(.7,-.7,d)*op;
+  if(a>0.){
+    vec2 e=vec2(1.2,0);vec2 n=normalize(vec2(body(p+e.xy)-body(p-e.xy),body(p+e.yx)-body(p-e.yx))+1e-4);
+    float y=clamp((p.y-C.y)/C.w*.5+.5,0.,1.);
+    vec3 b=mix(vec3(.118,.122,.141),vec3(.072,.075,.091),y);
+    // ljus som rinner i vätskan
+    vec2 q=p/74.;float w1=vn(q+vec2(T*.55,-T*.38)),w2=vn(q*1.35+vec2(-T*.42,T*.5)+w1*1.7);
+    float cau=pow(1.-abs(w2*2.-1.),5.);
+    float low=exp(-max(C.y+C.w-p.y,0.)/(9.+C.w*.42)),mid=1.-.5*pow(abs(p.x-C.x)/max(C.z,1.),2.);
+    b+=flow*(vec3(.05,.17,.50)*(.25+w1*.75)+vec3(.14,.46,.95)*cau*.55*(.35+low));
+    b+=(flow*.85+lit*.5)*low*mid*(vec3(.13,.40,.92)*(.7+.5*w1)+vec3(.42,.55,.48)*low*low*low);
+    // glaskant: ljus uppifrån, kall reflex nerifrån
+    float ed=exp(d/5.5),th=exp(d/1.3);
+    b+=ed*(pow(max(dot(n,normalize(vec2(-.35,-1.))),0.),2.)*.20+pow(max(n.y,0.),3.)*vec3(.10,.26,.52)*(.25+flow+lit));
+    b+=th*.10;
+    c.rgb=mix(c.rgb,b,a);c.a=mix(c.a,1.,a);
+  }
+  // rastret: samma prickar utanför och inuti, utan glapp
+  vec2 push;waves(p,push);
+  vec2 pp=p-push,bb=pp+9.*vec2(vn(pp/85.)-.5,vn(pp/85.+31.)-.5);
+  vec2 qq=(floor(vec2(bb.x+bb.y,bb.x-bb.y)/9.3)+.5)*9.3,cb=vec2(qq.x+qq.y,qq.x-qq.y)*.5,c0=p+(cb-bb);
+  vec2 dum,en=waves(c0,dum);float dd=max(body(c0),0.);
+  float near=exp(-dd/nr)*smoothstep(225.,120.,dd)*mix(1.,.74,step(dd,0.));
+  float bar=mix(.55,1.,max(smoothstep(sb-14.,sb+12.,c0.y),smoothstep(46.,14.,length(c0-K.xy))));
+  float E=en.x*near*rim*bar*(.62+.75*vn(c0/38.+T*.6));
+  float R=mix(.3,1.42,clamp(E,0.,1.)),m=smoothstep(R+.45,R-.45,distance(bb,cb))*smoothstep(.02,.4,E);
+  vec3 dc=mix(mix(vec3(.60,.77,1.),vec3(.82,.80,1.),vn(c0/60.)),vec3(1.,.84,.58),en.x>.001?en.y/en.x:0.);
+  m*=clamp(.35+E,0.,.96);c.rgb=mix(c.rgb,dc,m);c.a=mix(c.a,1.,m);
+  c.rgb+=(h21(gl_FragCoord.xy)-.5)/255.*c.a;
+  o=vec4(min(c.rgb,vec3(c.a)),c.a);
+}`;
+const FL = (() => {
+  const cv = $('#liq'), inn = $('#in'); let gl = null, u = {}, qual = 1, slow = 0, seen = 0, GH = 480, born = 9, neck = 9, dead = true, closing = false, op = 0, wob = 0, flow = 0, T = 0, tgt = null, px = 0, py = 0;
+  const sp = { x: [0, 0], y: [0, 0], w: [0, 0], h: [0, 0], r: [0, 0], ax: [0, 0], ay: [0, 0], bx: [0, 0], by: [0, 0] }, WV = [];
+  const camR = () => CAM.r + 3;
+  function init() {
+    try {
+      gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+      if (!gl) throw 'ingen webgl2';
+      const mk = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; };
+      const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}')); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, GLSL)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
+      gl.useProgram(p); for (const n of ['S', 'D', 'T', 'rad', 'wob', 'op', 'flow', 'lit', 'sb', 'nr', 'C', 'K', 'B', 'V', 'Q']) u[n] = gl.getUniformLocation(p, n);
+      card.classList.remove('flat');
+    } catch (e) { console.log('vätska av', e); gl = null; card.classList.add('flat'); }
+  }
+  // grafiken kan ryckas undan av Android: fall tillbaka till en vanlig glasyta och bygg upp igen när den är tillbaka
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; card.classList.add('flat'); });
+  cv.addEventListener('webglcontextrestored', () => { init(); api.size(); wake(); });
+  const step = (k, to, f, z, dt) => { const s = sp[k]; s[1] += ((to - s[0]) * f - s[1] * 2 * z * Math.sqrt(f)) * dt; s[0] += s[1] * dt; };
+  const api = {
+    lit: 0,
+    size() { GH = Math.min(H, 480); cv.style.height = GH + 'px'; const w = Math.round(W * DPR * qual), h = Math.round(GH * DPR * qual); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (gl) gl.viewport(0, 0, cv.width, cv.height); },
+    to(N, fresh, from) {
+      const same = tgt && !fresh && tgt.x === N.x && tgt.y === N.y && tgt.w === N.w && tgt.h === N.h; tgt = N; closing = false;
+      inn.style.width = N.w + 'px'; inn.style.height = N.h + 'px'; inn.style.marginLeft = -N.w / 2 + 'px';
+      if (fresh && dead) { const r = camR(); for (const k in sp) sp[k] = [0, 0]; sp.x[0] = CAM.x; sp.y[0] = CAM.y; sp.w[0] = sp.h[0] = r * 2; sp.r[0] = r; sp.ax[0] = sp.bx[0] = CAM.x; sp.ay[0] = sp.by[0] = CAM.y; born = 0; neck = 0; }
+      else if (fresh) { born = .12; neck = 0; }
+      else if (!same && (from === 'slim') !== (N.m === 'slim')) neck = 0;
+      dead = false; op = 1;
+      if (CALM) { sp.x = [N.x + N.w / 2, 0]; sp.y = [N.y + N.h / 2, 0]; sp.w = [N.w, 0]; sp.h = [N.h, 0]; sp.r = [N.r, 0]; born = neck = 9; }
+    },
+    away(quick) { closing = true; neck = quick ? .31 : 0; if (quick) api.clear(); if (CALM) { op = 0; dead = true; } },
+    pull(dx, dy) { px = dx; py = dy; wake(); },
+    nudge(vx, vh = 0) { sp.x[1] += vx; sp.h[1] += vh; sp.w[1] += Math.abs(vx) * .5; },
+    glow(a) { if (!CALM) flow = Math.max(flow, a); wake(); },
+    wave(o) { if (CALM || S.hide) return; WV.push(Object.assign({ t: 0, k: 0, warm: 0 }, o)); if (WV.length > 5) WV.shift(); wake(); },
+    busy: () => WV.length > 0,
+    clear() { WV.length = 0; flow = 0; },
+    tick(dt) {
+      if (dead && !WV.length) { seen = 0; slow = 12; if (op !== -1) { op = -1; draw(); card.style.opacity = 0; } return false; }
+      T += dt; born += dt; neck += dt;
+      // hackar det sänks bara vätskans upplösning, aldrig texten
+      if (++seen > 4) { slow += (dt * 1000 - slow) * .12; if (slow > 23 && qual > .5) { qual *= .75; slow = 12; seen = -8; api.size(); } }
+      if (!dead) {
+        const n = 4, h = dt / n; let w, hh, x, y, r;
+        for (let i = 0; i < n; i++) {
+          if (closing) { // sugs in: först ihop till en droppe, sedan upp genom halsen
+            const q = camR() * 2; step('w', q, 330, 1, h); step('h', neck < .1 ? Math.min(tgt.h, 44) : q, 360, .95, h); step('x', CAM.x, 330, 1, h); step('y', neck < .09 ? tgt.y + tgt.h * .42 : CAM.y, 420, 1, h); step('r', camR() + 8, 300, 1, h);
+          } else {
+            const drop = born < .1; // droppen faller först, sedan plattas den ut
+            w = drop ? 40 : tgt.w - Math.abs(px) * .05; hh = drop ? 44 : tgt.h + (py > 0 ? Math.min(40, py * .3) : Math.max(-14, py * .22)); x = tgt.x + tgt.w / 2 + px * .16; y = tgt.y + tgt.h / 2 + (py > 0 ? Math.min(20, py * .15) : Math.max(-10, py * .2)); r = tgt.r;
+            const big = tgt.h > 100; step('w', w, big ? 200 : 235, .6, h); step('h', hh - clamp((sp.w[0] - w) * .07, -10, 6), big ? 175 : 250, big ? .64 : .56, h); step('x', x, 260, .78, h); step('y', y, big ? 200 : 330, .66, h); step('r', r, 260, .9, h);
+          }
+          // två armar som släpar efter och smälter in i ändarna
+          const ex = Math.max(0, sp.w[0] / 2 - sp.h[0] * .34); step('ax', sp.x[0] - ex, 150, .5, h); step('bx', sp.x[0] + ex, 150, .5, h); step('ay', sp.y[0] + sp.h[0] * .12, 130, .48, h); step('by', sp.y[0] + sp.h[0] * .12, 130, .48, h);
+        }
+        const sv = Math.abs(sp.w[1]) + Math.abs(sp.h[1]) * 1.4 + Math.abs(sp.y[1]) * 1.2 + Math.abs(sp.x[1]); wob += (Math.min(5.5, sv * .0062) - wob) * Math.min(1, dt * (sv > 300 ? 14 : 4.5));
+        if (closing && neck > .3) { op = Math.max(0, op - dt / .09); if (op <= 0) { dead = true; tgt = null; } }
+        const cw = Math.max(0, sp.w[0]), ch = Math.max(0, sp.h[0]), st = card.style; st.left = (sp.x[0] - cw / 2).toFixed(1) + 'px'; st.top = (sp.y[0] - ch / 2).toFixed(1) + 'px'; st.width = cw.toFixed(1) + 'px'; st.height = ch.toFixed(1) + 'px'; st.borderRadius = Math.min(sp.r[0], cw / 2, ch / 2).toFixed(1) + 'px'; st.opacity = op.toFixed(2);
+      }
+      flow *= Math.exp(-dt / (flow > .5 ? 1.15 : .5)); if (flow < .012) flow = 0;
+      for (let i = WV.length; i--;) if ((WV[i].t += dt) >= WV[i].d) WV.splice(i, 1);
+      draw();
+      let v = 0; if (!dead) for (const k of ['x', 'y', 'w', 'h', 'r']) v += Math.abs(sp[k][1]);
+      if (v < 1.5 && wob < .06 && born > .8 && neck > .8 && !closing) wob = 0;
+      return closing && !dead || WV.length > 0 || flow > 0 || v > 1.5 || wob > 0 || born < .8 || neck < .8;
+    }
+  };
+  function draw() {
+    if (!gl) return; if (op <= 0 && !WV.length) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+    const act = closing ? 0 : 1 - ss(.22, .72, born), h = sp.h[0], open = 1 - ss(.16, .46, neck), kr = closing ? camR() : camR() * open;
+    gl.uniform2f(u.S, W, GH); gl.uniform1f(u.D, DPR * qual); gl.uniform1f(u.T, T % 900); gl.uniform1f(u.rad, clamp(sp.r[0], 1, Math.min(sp.w[0], h) / 2)); gl.uniform1f(u.wob, wob); gl.uniform1f(u.op, clamp(op, 0, 1)); gl.uniform1f(u.flow, flow); gl.uniform1f(u.lit, api.lit); gl.uniform1f(u.sb, SB); gl.uniform1f(u.nr, closing || dead ? 150 : 62);
+    gl.uniform4f(u.C, sp.x[0], sp.y[0], Math.max(1, sp.w[0] / 2), Math.max(1, h / 2)); gl.uniform4f(u.K, CAM.x, CAM.y, kr, closing ? 70 : 34 * open + 1);
+    const ar = act * Math.min(h * .42, 21); gl.uniform3fv(u.B, [sp.ax[0], sp.ay[0], ar, sp.bx[0], sp.by[0], ar]);
+    const V = new Float32Array(20), Q = new Float32Array(20);
+    WV.forEach((w, i) => { const k = w.t / w.d, e = 1 - Math.pow(1 - k, 2.1), f = w.k ? w.R * (1 - k * (2 - k) * .5 - k * .5) : w.R * e, a = w.a * ss(0, .09, k) * (1 - ss(w.k ? .72 : .42, 1, k)); V.set([w.x, w.y, f, a], i * 4); Q.set([w.tail, w.lead, w.k ? -1 : 1, w.warm], i * 4); });
+    gl.uniform4fv(u.V, V); gl.uniform4fv(u.Q, Q); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  init(); return api;
+})();
 function drawEf(dt) {
   for (let i = EF.length - 1; i >= 0; i--) {
     const E = EF[i]; E.t += dt; if (E.t >= E.d) { EF.splice(i, 1); continue; }
@@ -595,7 +690,7 @@ function frame(now) {
   // hjulet glider med fjäder till rätt plats
   let moving = false;
   if (!dragging || dragging.axis !== 'x') { const k = 230, z = 2 * .82 * Math.sqrt(k); wheel.vel += (-(wheel.v - wheel.t) * k - wheel.vel * z) * dt; wheel.v += wheel.vel * dt; moving = Math.abs(wheel.vel) > .002 || Math.abs(wheel.v - wheel.t) > .001; if (!moving) wheel.v = wheel.t; }
-  wheelDraw();
+  wheelDraw(); const fluid = FL.tick(dt);
   const flashing = S.flash && now < flashEnd, clearFlash = wasFlash && !flashing; wasFlash = flashing;
   if (EF.length || dirty || flashing || clearFlash) {
     g.clearRect(0, 0, W, H); dirty = false;
@@ -603,13 +698,14 @@ function frame(now) {
       if (flashing) { const c = hexRgb(S.flash.color), a = .55 + .45 * Math.sin(now / 160); for (let i = 0; i < 48; i++) { const u = i / 48, on = u < (S.flash.frac ?? 1), an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(on ? c : [255, 255, 255], on ? a : .12); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, on ? 1.7 : 1, 0, 6.283); g.fill(); } }
       else if (mini && items.length && !G) { const n = items.length; for (let i = 0; i < 54; i++) { const u = i / 54, k = Math.floor(u * n), lu = u * n - k; if (lu > .84) continue; const it = items[k], an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(it.type === 'musik' ? gem(lu) : colOf(it), .9); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, 1.6, 0, 6.283); g.fill(); } }
     }
-    if (S.hide) EF.length = 0; else drawEf(dt);
+    if (S.hide) { EF.length = 0; } else drawEf(dt);
   }
-  if (moving || EF.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
+  if (moving || fluid || EF.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
 }
 const _apply = apply;
 apply = function (s) { const f = s.flash && (!S.flash || S.flash.at !== s.flash.at); _apply(s); if (f) { flashEnd = performance.now() + s.flash.ms; wake(); } };
 window.AURA.set = json => { try { apply(typeof json === 'string' ? JSON.parse(json) : json); } catch (e) { console.log('tumhjul', e); } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 addEventListener('resize', () => { size(); builtKey = ''; layout(); });
 size(); layout(); B.ready();
 })();

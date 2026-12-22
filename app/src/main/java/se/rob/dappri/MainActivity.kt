@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         o.put("v", BuildConfig.VERSION_CODE); o.put("light", c.light(this)); o.put("top", insTop); o.put("bot", insBot); o.put("upd", upd); o.put("demo", Hub.demo)
         o.put("ok", JSONObject().put("svc", Pause.on(this)).put("notif", nm.isNotificationListenerAccessGranted(ComponentName(this, ActivityListener::class.java)))
             .put("inst", packageManager.canRequestPackageInstalls()).put("cal", has(Manifest.permission.READ_CALENDAR)).put("img", has(Manifest.permission.READ_MEDIA_IMAGES)).put("bank", Pause.allowed(this)))
-        o.put("cfg", JSONObject().put("bounce", c.bounce).put("fluid", c.fluid).put("theme2", c.theme).put("place", c.place).put("c_haptic", c.haptic).put("c_lock", c.lock).put("c_autohide", c.autoHide)
+        o.put("cfg", JSONObject().put("bounce", c.bounce).put("fluid", c.fluid).put("theme2", c.theme).put("place", c.place).put("c_tint", c.tint).put("c_haptic", c.haptic).put("c_lock", c.lock).put("c_autohide", c.autoHide)
             .put("c_music", c.music).put("c_timer", c.timer).put("c_nav", c.nav).put("c_meet", c.meet).put("c_pay", c.pay).put("c_rec", c.rec)
             .put("s_charge", c.charge).put("s_sound", c.sound).put("s_sys", c.sys).put("s_shot", c.shot).put("quiet_auto", c.quietAuto))
         o.put("quiet", JSONArray(c.quiet.toList()))

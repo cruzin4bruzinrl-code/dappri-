@@ -126,6 +126,8 @@ class Cfg {
     var theme = "dark"
     /** top = under kameran, bottom = nere vid tummen */
     var place = "top"
+    /** Ljuset i glaset tar färg från skivomslaget. */
+    var tint = true
     var haptic = true; var lock = true; var autoHide = true
     var music = true; var timer = true; var nav = true; var meet = true; var pay = true; var rec = true
     /** Sådant som One UI redan visar själv: av från början så att inget visas dubbelt. */
@@ -136,7 +138,7 @@ class Cfg {
         bounce = p.getInt("bounce", 50); fluid = p.getInt("fluid", 50)
         theme = p.getString("theme2", "dark") ?: "dark"
         place = p.getString("place", "top") ?: "top"
-        haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", true); autoHide = p.getBoolean("c_autohide", true)
+        tint = p.getBoolean("c_tint", true); haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", true); autoHide = p.getBoolean("c_autohide", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); nav = p.getBoolean("c_nav", true)
         meet = p.getBoolean("c_meet", true); pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)
         charge = p.getBoolean("s_charge", false); sound = p.getBoolean("s_sound", false); sys = p.getBoolean("s_sys", false); shot = p.getBoolean("s_shot", false)

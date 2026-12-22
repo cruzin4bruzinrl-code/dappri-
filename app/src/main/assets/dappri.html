@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;transition:
 .met{display:flex;gap:14px;margin-top:10px}.met div{flex:1}.met b{display:block;font:600 21px/1.1 GSF;font-variant-numeric:tabular-nums;white-space:nowrap}.met span{font-size:13px;color:var(--dim)}
 /* som i One UI 9: tjock, ingen ram, ingen rund knapp. fyllningen är handtaget */
 .seek{position:relative;flex:1;height:48px;border-radius:24px;background:var(--surf);overflow:hidden;touch-action:none;transform-origin:var(--o,50%) 50%;transition:transform .5s var(--spr);font:600 13.5px/48px GSF;font-variant-numeric:tabular-nums}
-.seek i{position:absolute;left:0;top:0;bottom:0;width:max(var(--f,0%),14px);background:var(--sf);border-radius:0 7px 7px 0}.seek.on{transform:scale(var(--sx,1),var(--sy,1.06));transition:transform .12s}
+.seek i{position:absolute;left:0;top:0;bottom:0;width:max(var(--f,0%),14px);background:var(--ms,var(--sf));transition:background .6s;border-radius:0 7px 7px 0}.seek.on{transform:scale(var(--sx,1),var(--sy,1.06));transition:transform .12s}
 .seek span{position:absolute;top:0;left:16px;color:var(--ink)}.seek span+span{left:auto;right:16px;color:var(--dim)}
 .beam{display:block;width:100%;height:92px;border-radius:26px;touch-action:none;margin-top:11px}
 #shut{display:block;flex:none;width:100%;height:46px;font-weight:600;color:var(--dim);position:relative}#shut::before{content:"";position:absolute;left:18px;right:18px;top:0;height:1px;background:var(--line)}
@@ -54,7 +54,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;transition:
 <div id="dim"></div>
 <canvas id="liq"></canvas>
 <button id="chip" aria-label="Öppna dappri"><span id="ci"></span></button>
-<div id="tip">Tryck här uppe för att se allt som pågår</div>
+<div id="tip">Tryck för att se allt. Dra i sidled för att spola låten eller ändra lampan</div>
 <div id="card" data-m=""><div id="in"><div id="list" class="L"></div><div id="tst" class="L"></div></div></div>
 <canvas id="fx"></canvas>
 <script>
@@ -106,7 +106,8 @@ let W = innerWidth, H = innerHeight;
 let S = { hide: true, media: null, lives: [], lamp: null, cfg: {} }, items = [], primary = null, G = null, mode = null, toast = null, toastT = 0, lastToast = '';
 const cam = () => S.cam || { x: W / 2, y: 17, r: 6 }, C = () => Object.assign({ bounce: 50, fluid: 50, place: 'top' }, S.cfg);
 const kindOf = l => ({ Timer: 'timer', Alarm: 'alarm', Navigering: 'nav', Laddar: 'ladd', 'Möte': 'mote', 'Skärminspelning': 'rec', Tidtagarur: 'timer', Nedladdning: 'dl' }[l.label] || 'live');
-const mediaPos = () => { const m = S.media; if (!m) return 0; const p = m.pos + (m.playing ? Date.now() - m.sent : 0); return m.dur > 0 ? clamp(p, 0, m.dur) : Math.max(0, p); };
+let TW = null; // pillret vrids: {it, f, pos}
+const mediaPos = () => { const m = S.media; if (!m) return 0; if (TW && TW.it.type === 'musik') return TW.pos; const p = m.pos + (m.playing ? Date.now() - m.sent : 0); return m.dur > 0 ? clamp(p, 0, m.dur) : Math.max(0, p); };
 function vals(it) {
   if (it.type === 'musik') { const m = S.media || it.m; return { big: m.title, sm: m.artist, short: m.dur > 0 ? dur(mediaPos()) : '', pos: dur(mediaPos()), frac: m.dur > 0 ? mediaPos() / m.dur : null }; }
   if (it.type === 'lampa') return { big: 'Ficklampa', sm: `Nivå ${S.lamp.lvl} av 5`, short: `${S.lamp.lvl}/5`, lvl: String(S.lamp.lvl), frac: S.lamp.lvl / 5 };
@@ -130,12 +131,13 @@ let artKeep = '';
 function apply(s) {
   if (s.media) { if (s.media.art === '=') s.media.art = artKeep; else artKeep = s.media.art; } // omslaget skickas bara när det är nytt
   const was = S; S = s; if (s.media && !s.media.sent) s.media.sent = Date.now();
-  document.documentElement.classList.toggle('light', !!s.light); FL.set(C(), s.light);
+  document.documentElement.classList.toggle('light', !!s.light); FL.set(C(), s.light); tint();
   if (mode && (was.fg !== s.fg || was.lock !== s.lock)) mode = null;
   const next = [];
   if (s.lamp && s.lamp.on) next.push({ id: 'lampa', type: 'lampa' });
   (s.lives || []).forEach(l => next.push({ id: 'l:' + l.key, type: 'live', l }));
   if (s.media) next.push({ id: 'musik', type: 'musik', m: s.media });
+  if (items.some(i => i.type === 'live' && !next.some(n => n.id === i.id))) gone0 = Date.now(); if (TW && !next.some(n => n.id === TW.it.id)) { TW = null; clearTimeout(twT); built = ''; }
   const old = items.map(i => i.id), added = next.filter(i => !old.includes(i.id)); items = next;
   if (added.length) primary = added[added.length - 1].id;
   if (!P()) primary = items.length ? items[0].id : null;
@@ -144,6 +146,26 @@ function apply(s) {
   layout();
   if (was.media && s.media && was.media.title !== s.media.title && mode) requestAnimationFrame(() => wave(listEl.querySelector('.art')));
   if (added.length && !G && !s.hide) { FL.wave({ x: cam().x + 28, y: cam().y, d: .95, R: 150, a: 1.15, tail: 46, lead: 16 }); }
+}
+// ================= FÄRG FRÅN SKIVOMSLAGET =================
+let tKey = '', tCol = null; const lin = v => (v /= 255) <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4), lum = c => .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return [f(0), f(8), f(4)]; };
+function tint() {
+  const m = C().tint === false ? null : S.media, a = m && m.art || ''; const k = a ? a.length + a.slice(-40) : ''; if (k === tKey) { paint(); return; } tKey = k;
+  if (!a) { tCol = null; paint(); return; }
+  const im = new Image(); im.onload = () => { if (tKey !== k) return; try { tCol = pick(im); } catch { tCol = null; } paint(); }; im.onerror = () => { if (tKey === k) { tCol = null; paint(); } }; im.src = a;
+}
+// den nyans som tar mest plats bland de färgstarka pixlarna. gråa omslag behåller det blå
+function pick(im) {
+  const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data, b = new Float32Array(24); let sum = 0;
+  const hu = (r, g, q) => { const M = Math.max(r, g, q), n = Math.min(r, g, q), e = M - n; if (e < 14 || M < 34) return null; const h = M === r ? ((g - q) / e + 6) % 6 : M === g ? (q - r) / e + 2 : (r - g) / e + 4; return [h / 6, e / M * Math.sqrt(M / 255) * Math.min(1, e / 60)]; }, all = [];
+  for (let i = 0; i < d.length; i += 4) { const q = hu(d[i], d[i + 1], d[i + 2]); if (q) { all.push(q); b[Math.floor(q[0] * 24) % 24] += q[1]; sum += q[1]; } }
+  if (sum < 576 * .06) return null; let top = 0, tv = 0; for (let i = 0; i < 24; i++) { const v = b[i] + .6 * (b[(i + 1) % 24] + b[(i + 23) % 24]); if (v > tv) { tv = v; top = i; } }
+  let o = 0, w = 0; for (const q of all) { let e = q[0] - (top + .5) / 24; e -= Math.round(e); if (Math.abs(e) < 1.6 / 24) { o += e * q[1]; w += q[1]; } } return ((top + .5) / 24 + o / Math.max(w, .001) + 1) % 1;
+}
+function paint() {
+  const st = document.documentElement.style; if (tCol == null) { st.removeProperty('--ms'); FL.tint(null); return; }
+  FL.tint(hsl(tCol, 1, .5).map(v => v / 255)); let l = .5; for (let a = .1, b = .9, i = 0; i < 12; i++) { l = (a + b) / 2; if (lum(hsl(tCol, .58, l)) > (S.light ? .52 : .15)) b = l; else a = l; } st.setProperty('--ms', `rgb(${hsl(tCol, .58, l)})`); // samma läsbarhet i alla nyanser
 }
 // ================= GEOMETRI =================
 const low = () => C().place === 'bottom', base = () => (S.ime > 100 ? S.ime : H - (S.nb ?? 46)) - 10;
@@ -154,24 +176,24 @@ function geo() {
   const h = t ? (toast.img ? 74 : 66) : Math.min(listH, base() - y0 - 20);
   return { m: mode, x, y: low() ? base() - h : y0, w, h, r: t ? h / 2 : 32 };
 }
-let built = '';
+var built = '';
 function layout() {
   const key = JSON.stringify([W, items.map(i => i.type === 'musik' ? [i.m.title, i.m.artist, i.m.playing, (i.m.art || '').length, i.m.dur] : i.type === 'lampa' ? 1 : [i.id, i.l.title, i.l.label, i.l.text, i.l.acts, i.l.open, i.l.max > 0, !!i.l.chrono, i.l.metrics, i.l.crit])]);
   if (key !== built) { built = key; build(); }
   const N = geo(); G = N; inn.classList.toggle('up', low());
   document.body.classList.toggle('open', !!N && N.m === 'list'); document.body.classList.toggle('tst', !!N && N.m === 'toast');
   if (N) { card.dataset.m = N.m; FL.to(N, originPt()); } else FL.away(S.hide, originPt());
-  idle(); upd(); hit(); wake();
+  upd(); idle(); hit(); wake();
 }
 const originPt = () => { const c = cam(); return { x: c.x, y: c.y, r: c.r + 3 }; };
 // i vila syns bara knappen till höger om kameran
-let seenTip = 0; try { seenTip = +localStorage.tip || 0; } catch {}
+let seenTip = 0; try { seenTip = +localStorage.tip2 || 0; } catch {}
 let tipT = 0, chipW = 0;
 function idle() {
-  const c = cam(), show = !G && !S.hide && items.length > 0, x = c.x + c.r + 6, room = Math.max(30, (S.free || W - 74) - 5 - x);
+  if (TW && G) TW = null; const c = cam(), show = !G && !S.hide && items.length > 0, x = c.x + c.r + 6, room = Math.max(30, (S.free || W - 74) - 5 - x);
   for (const e of ci.querySelectorAll('[data-x]')) e.style.display = ''; // får allt inte plats göms ikonerna för de andra sakerna först
   for (const e of [...ci.querySelectorAll('[data-x]')].reverse()) if (ci.offsetWidth > room) e.style.display = 'none';
-  chipW = Math.min(ci.offsetWidth, room); FL.chip(show, x, chipW);
+  chipW = Math.min(ci.offsetWidth, room); if (TW) { const w = Math.max(chipW, Math.min(room - 14, 112)); chipW = clamp(w + TW.st, 40, room); } FL.chip(show, x, chipW, !!TW); drain();
   if (!show) { clearTimeout(tipT); tip.classList.remove('v'); }
   else if (seenTip < 3 && !tip.classList.contains('v')) { clearTimeout(tipT); tipT = setTimeout(() => { tip.style.top = (S.sb || 34) + 12 + 'px'; tip.classList.add('v'); const t = tip.getBoundingClientRect(); tip.style.setProperty('--ax', clamp(x + 14 - t.left - 7, 14, t.width - 30) + 'px'); tipT = setTimeout(() => tip.classList.remove('v'), 6000); }, 900); }
 }
@@ -182,11 +204,14 @@ function hit() {
 }
 // ================= INNEHÅLL =================
 const F = (id, f) => `data-id="${esc(id)}" data-f="${f}"`, isStop = a => /stopp|stop|avsluta|avbryt/i.test(a);
+function pill() {
+  const it = TW ? TW.it : P();
+  ci.innerHTML = it ? `${artOf(it) || iconOf(it)}<span ${F(it.id, 'short')}></span>${(TW ? [] : items.filter(i => i !== it)).slice(0, 3).map(i => `<span data-x style="display:contents">${artOf(i) || iconOf(i)}</span>`).join('')}`.replace(/<span data-x style="display:contents">/g, '<span data-x>') : '';
+}
 function build() {
-  const it = P();
-  ci.innerHTML = it ? `${artOf(it) || iconOf(it)}<span ${F(it.id, 'short')}></span>${items.filter(i => i !== it).slice(0, 3).map(i => `<span data-x style="display:contents">${artOf(i) || iconOf(i)}</span>`).join('')}`.replace(/<span data-x style="display:contents">/g, '<span data-x>') : '';
+  pill();
   listEl.innerHTML = '<div id="sc">' + items.map(item).join('') + '</div><button id="shut" data-c="shut">Stäng</button>';
-  els = [...document.querySelectorAll('[data-f]')]; bindSeek(); upd();
+  grab(); bindSeek(); upd();
   listEl.style.cssText = `width:${Math.min(W - 24, 420)}px;bottom:auto;right:auto;height:auto`; listH = Math.ceil(listEl.offsetHeight); BM.mount(listEl.querySelector('.beam'), Math.min(W - 24, 420) - 30); listEl.style.cssText = '';
 }
 function item(it) {
@@ -200,18 +225,19 @@ function item(it) {
   if (a.length === 1 && !l.open) return o(`<div class="top">${ic}${txt}${b('a0', a[0], 'fix ' + k(a[0], 0))}</div>${mt}`);
   return o(`<div class="top">${ic}${txt}</div>${mt}<div class="low">${a.map((x, i) => b('a' + i, x, k(x, i))).join('')}${a.length < 3 ? open : ''}</div>`);
 }
-let els = [];
+let els = []; const grab = () => { els = [...document.querySelectorAll('[data-f]')]; };
 function upd() { // bara det som ändrats
   const c = {}, V = id => { const it = items.find(i => i.id === id); return it && (c[id] || (c[id] = vals(it))); };
   for (const e of els) { const id = e.dataset.id, v = V(id); if (!v) continue; const f = e.dataset.f, mi = /^m(\d)$/.exec(f), t = mi ? (m => dur(m.down ? m.zero - Date.now() : Date.now() - m.zero))(items.find(i => i.id === id).l.metrics[mi[1]]) : v[f] ?? ''; if (e._v !== t) { e._v = t; e.textContent = t; } }
   for (const k of listEl.querySelectorAll('.seek')) { const v = V(k.dataset.seek); if (v && k !== seeking) k.style.setProperty('--f', ((v.frac || 0) * 100).toFixed(2) + '%'); }
+  drain();
 }
 setInterval(() => { if (!S.hide && items.length && !document.hidden) upd(); }, 500);
 // ================= HANDLINGAR =================
 let block = 0, idleT = 0, seeking = null;
 const tick = () => B.act('tick', '', 0);
 function poke() { clearTimeout(idleT); if (mode === 'list') idleT = setTimeout(close, 20000); }
-function open() { if (!items.length || S.hide) return; const first = !mode; mode = 'list'; $('#sc').scrollTop = 0; if (!mode || first) BM.from0(); seenTip++; try { localStorage.tip = seenTip; } catch {} tick(); layout(); poke(); if (first) splash(); else ripple(); }
+function open() { if (!items.length || S.hide) return; const first = !mode; mode = 'list'; $('#sc').scrollTop = 0; if (!mode || first) BM.from0(); seenTip++; try { localStorage.tip2 = seenTip; } catch {} tick(); layout(); poke(); if (first) splash(); else ripple(); }
 function close() { if (!mode) return; mode = null; clearTimeout(toastT); toast = null; suck(); layout(); }
 function cmd(c, el) {
   poke(); if (c === 't1') { B.act('toast', '', 1); close(); return; } if (c === 'shut') { tick(); close(); return; }
@@ -230,9 +256,50 @@ function showToast(t) {
 }
 // ================= TRYCK =================
 let D = null;
-chip.addEventListener('pointerdown', e => { D = { chip: 1, y: e.clientY }; try { chip.setPointerCapture(e.pointerId); } catch {} });
-chip.addEventListener('pointermove', e => { if (D && D.chip && e.clientY - D.y > 14) { D = null; B.act('shade', '', 0); } }); // drag ner ger Samsungs panel
-chip.addEventListener('pointerup', () => { if (D && D.chip) { D = null; block = performance.now(); open(); } });
+chip.addEventListener('pointerdown', e => { D = { chip: 1, x: e.clientX, y: e.clientY }; try { chip.setPointerCapture(e.pointerId); } catch {} });
+chip.addEventListener('pointermove', e => {
+  if (!D || !D.chip) return; const dx = e.clientX - D.x, dy = e.clientY - D.y;
+  if (D.tw) { twist(e.clientX - D.x0); return; }
+  if (dy > 14 && dy > Math.abs(dx)) { D = null; B.act('shade', '', 0); return; } // drag ner ger Samsungs panel
+  if (Math.abs(dx) > 9 && Math.abs(dx) > Math.abs(dy) * 1.3) { const it = turnable(); if (it) { D.tw = 1; D.x0 = e.clientX; startTwist(it); } }
+});
+const lift = e => { const d = D; if (!d || !d.chip) return; D = null; if (d.tw) { block = performance.now(); endTwist(e.type === 'pointerup'); } else if (e.type === 'pointerup') { block = performance.now(); open(); } };
+chip.addEventListener('pointerup', lift); chip.addEventListener('pointercancel', lift);
+// vrid på pillret: det som syns i pillret går först, annars lampan och sedan musiken
+const canTurn = it => it && (it.type === 'lampa' || it.type === 'musik' && it.m.dur > 0), turnable = () => canTurn(P()) ? P() : items.find(i => i.type === 'lampa') || items.find(canTurn);
+let twT = 0, twHap = 0;
+function startTwist(it) { clearTimeout(twT); const m = S.media; TW = { it, p0: 0, l0: it.type === 'lampa' ? S.lamp.lvl : 0, pos: 0, st: 0, sec: 0 }; if (it.type === 'musik') { const t = TW; TW = null; t.p0 = t.pos = mediaPos(); TW = t; t.span = Math.min(m.dur, 6e5); } tip.classList.remove('v'); pill(); grab(); upd(); idle(); tick(); }
+function twist(dx) {
+  const t = TW; if (!t) return; let over = 0;
+  if (t.it.type === 'musik') { const m = S.media; if (!m) return; const raw = t.p0 + dx / 230 * t.span; t.pos = clamp(raw, 0, m.dur); over = (raw - t.pos) / t.span * 230; const c = Math.floor(t.pos / t.span * 24); if (c !== t.sec && performance.now() - twHap > 45) { t.sec = c; twHap = performance.now(); tick(); } }
+  else if (S.lamp) { const raw = t.l0 + dx / 30, n = clamp(Math.round(raw), 1, 5); over = (raw - clamp(raw, 1, 5)) * 30; t.f = clamp(raw, .6, 5) / 5; if (n !== S.lamp.lvl) { setLvl(n); FL.kick(2.2); } }
+  t.st = 18 * Math.tanh(dx / 90) + 8 * Math.tanh(over / 60); upd(); idle(); // vätskan tänjs dit fingret drar
+}
+function endTwist(ok) {
+  const t = TW; if (!t) return; t.st = 0; t.f = null;
+  if (ok && t.it.type === 'musik' && S.media) { const ms = Math.round(t.pos); S.media.pos = ms; S.media.sent = Date.now(); B.act('seek', '', ms); }
+  FL.kick(3); idle(); twT = setTimeout(() => { TW = null; pill(); grab(); upd(); idle(); hit(); }, 650);
+}
+// ================= DROPPEN SOM TÖMS =================
+// under en timer är pillret fyllt med vätska som rinner tillbaka mot kameran. sista tio sekunderna guppar den, vid noll skvätter den till
+const TOT = {}; let drK = '', drS = -1, zeroT = 0, zeroK = '';
+function left(l) { // kvar och helt, även för klockor som bara skickar tiden som text
+  if (kindOf(l) !== 'timer' || l.label === 'Tidtagarur') return null; let ms = null, full = 0;
+  if (l.chrono) { if (!l.down) return null; ms = l.when - Date.now(); full = l.when - l.first; }
+  else { const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(l.tstr || ''); if (!m) return null; ms = ((+m[1] || 0) * 3600 + +m[2] * 60 + +m[3]) * 1000; }
+  ms = Math.max(0, ms); TOT[l.key] = Math.max(TOT[l.key] || 1000, full, ms); return { ms, f: clamp(ms / TOT[l.key], 0, 1), run: l.chrono };
+}
+function drain() {
+  if (TW) { FL.fill(TW.it.type === 'musik' ? S.media ? TW.pos / S.media.dur : 0 : TW.f ?? (S.lamp ? S.lamp.lvl / 5 : 0), TW.it.type === 'lampa'); return; }
+  // de sista tio sekunderna tar timern över pillret
+  const end = !G && items.find(i => { if (i.type !== 'live') return false; const v = left(i.l); return v && v.run && v.ms > 0 && v.ms <= 1e4; }); if (end && end.id !== primary) { primary = end.id; pill(); grab(); upd(); idle(); hit(); return; }
+  const it = P(), q = it && it.type === 'live' ? left(it.l) : null; if (!q) { FL.fill(null); drK = ''; return; }
+  FL.fill(q.f, false); const s = Math.ceil(q.ms / 1000), k = it.l.key;
+  if (q.run && q.ms <= 1e4 && q.ms > 0) { if (drK !== k || s !== drS) FL.kick(1.6 + (10 - s) * .28); const zk = k + it.l.when; if (zeroK !== zk) { zeroK = zk; const w = it.l.when; clearTimeout(zeroT); zeroT = setTimeout(() => { const n = items.find(i => i.id === 'l:' + k); if (n ? n.l.when === w : Date.now() - gone0 < 1500) splat(); }, q.ms); } }
+  drK = k; drS = s;
+}
+let gone0 = 0; // när något senast försvann
+function splat() { if (S.hide || G) return; const c = cam(), x = c.x + c.r + 6 + Math.min(chipW, 40); FL.kick(9); FL.glow(1); FL.wave({ x, y: c.y, d: 1.1, R: 190, a: 1.35, tail: 60, lead: 18 }); FL.wave({ x, y: c.y, d: .8, R: 110, a: 1.1, tail: 30, lead: 12, wait: .28 }); }
 // kortet går att dra i som gummi, och följer med ut om du sveper bort det
 card.addEventListener('pointerdown', e => { poke(); const sc = $('#sc'); D = e.target.closest('[data-seek]') ? null : { s0: sc ? sc.scrollTop : 0, mx: sc && mode === 'list' ? Math.max(0, sc.scrollHeight - sc.clientHeight) : 0, sc, x: e.clientX, y: e.clientY, id: e.pointerId, ly: e.clientY, lt: performance.now(), v: 0 }; });
 card.addEventListener('pointermove', e => { if (!D || D.chip) return; const dx = e.clientX - D.x; let dy = e.clientY - D.y; if (!D.on && Math.hypot(dx, dy) > 10) { D.on = 1; try { card.setPointerCapture(D.id); } catch {} } const n = performance.now(); if (n > D.lt) { D.v = D.v * .4 + (e.clientY - D.ly) / (n - D.lt) * .6; D.ly = e.clientY; D.lt = n; } if (D.on && D.mx > 1) { const q = D.s0 - dy, t = clamp(q, 0, D.mx); D.sc.scrollTop = t; dy = t - q; } D.dy = dy; if (D.on) FL.pull(D.mx > 1 ? 0 : dx * .7, dy); }); // ryms inte allt rullar listan först, och samma drag fortsätter sedan in i kameran
@@ -296,7 +363,7 @@ const BM = (() => {
 const GLSL = `#version 300 es
 precision highp float;out vec4 o;
 uniform vec2 S;uniform float D,T,rad,wob,op,flow,sb,nr,kk,th,fk;
-uniform vec4 C,K,L;uniform vec4 R[3];uniform vec3 B[2];
+uniform vec4 C,K,L,tc;uniform vec4 R[3];uniform vec3 B[2];
 uniform vec4 V[5],Q[5];
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
@@ -308,6 +375,8 @@ float body(vec2 p){float d=box(p);
   if(K.z>.5)d=sm(d,length(p-K.xy)-K.z,K.w);
   return d+wob*(vn(p/(34.+min(C.w,120.)*.34)+vec2(T*1.6,-T*1.2))-.5)*2.;}
 // ljusvågornas styrka i en punkt. push: hur vågen knuffar rastret framför sig
+// byter nyans från blått till omslagets färg, vitt och grått rörs inte
+vec3 tn(vec3 c){float a=min(c.r,min(c.g,c.b)),b=max(c.r,max(c.g,c.b));return mix(c,(a+(b-a)*tc.rgb)*mix(mix(1.,.62,dot(tc.rgb,vec3(.21,.71,.07))),1.,th),tc.a);}
 vec2 waves(vec2 p,out vec2 push){float e=0.,wm=0.;push=vec2(0);
   for(int i=0;i<5;i++){if(V[i].w<.01)continue;vec2 v=p-V[i].xy;float r=length(v)+16.*(vn(p/52.+float(i)*7.)-.5);
     float x=(V[i].z-r)*Q[i].z,a=(x>0.?exp(-x/Q[i].x):exp(-x*x/(Q[i].y*Q[i].y)))*V[i].w;
@@ -323,7 +392,7 @@ void main(){
   float sd=max(body(p-vec2(0,9)),0.);
   c.a=mix(.0,.27,smoothstep(7.,30.,C.w))*exp(-sd*sd/mix(90.,330.,smoothstep(12.,30.,C.w)))*rim*op;
   float g=flow*.75*exp(-max(d,0.)/34.)*rim*op;
-  c.rgb+=vec3(.12,.36,.95)*g*mix(.62,.40,th);c.a=max(c.a,g*mix(.55,.40,th));
+  c.rgb+=tn(vec3(.12,.36,.95))*g*mix(.62,.40,th);c.a=max(c.a,g*mix(.55,.40,th));
   float a=smoothstep(.7,-.7,d)*op;
   if(a>0.){
     vec2 e=vec2(1.2,0);vec2 n=normalize(vec2(body(p+e.xy)-body(p-e.xy),body(p+e.yx)-body(p-e.yx))+1e-4);
@@ -333,22 +402,22 @@ void main(){
     // vätskans nivå: stående (0,1) eller liggande (2,3), blå eller varm
     if(L.w>.01){bool hz=L.z>1.5;float wm=hz?L.z-2.:L.z,s=hz?p.y/30.:p.x/52.;
       float e=(vn(vec2(s+T*.8,T*.55))-.5)*2.*L.y+(vn(vec2(s*2.1-T*1.1,9.))-.5)*L.y*.7,q=hz?L.x+e-p.x:p.y-L.x-e;
-      float fi=L.w*(hz?smoothstep(-2.,3.,p.y-C.y+C.w):1.),f=smoothstep(-.8,.8,q)*fi,dp=clamp(q/(hz?120.:170.),0.,1.);
+      float fi=L.w*(hz?smoothstep(-2.,3.,p.y-Z.y+Z.w+1.):1.),f=smoothstep(-.8,.8,q)*fi,dp=clamp(q/(hz?120.:170.),0.,1.);
       vec3 lo=mix(vec3(.07,.19,.50),vec3(.52,.29,.08),wm),hi=mix(vec3(.13,.36,.82),vec3(.86,.55,.20),wm);
-      lo=mix(lo,mix(vec3(.62,.75,1.),vec3(1.,.80,.46),wm),th);hi=mix(hi,mix(vec3(.80,.88,1.),vec3(1.,.91,.72),wm),th);
-      b=mix(b,mix(hi,lo,dp),f*(hz?mix(.62,.75,th):.88));
-      b+=exp(-abs(q)/1.6)*fi*step(0.,q+3.)*mix(vec3(.30,.50,.62),vec3(.45,.34,.18),wm)*mix(.8,.12,th);
+      lo=mix(lo,mix(vec3(.62,.75,1.),vec3(1.,.80,.46),wm),th);hi=mix(hi,mix(vec3(.80,.88,1.),vec3(1.,.91,.72),wm),th);if(wm<.5){vec3 lt=tn(lo),ht=tn(hi);lo=mix(lt,lo+(lt-lo)*.8,th);hi=mix(ht,hi+(ht-hi)*.8,th);}
+      b=mix(b,mix(hi,lo,dp),f*(hz?mix(.86,.95,th):.88));
+      b+=exp(-abs(q)/1.6)*fi*step(0.,q+3.)*mix(tn(vec3(.30,.50,.62)),vec3(.45,.34,.18),wm)*mix(.8,.12,th);
       float cc=vn(p/38.+vec2(T*.3,-T*.45)+vn(p/60.-T*.2)*1.6);b+=f*pow(1.-abs(cc*2.-1.),7.)*(hz?.05:.10)*mix(1.,.8,th);}
     // ljus som rinner i vätskan
     vec2 q=p/74.;float w1=vn(q+vec2(T*.55,-T*.38)),w2=vn(q*1.35+vec2(-T*.42,T*.5)+w1*1.7);
     float cau=pow(1.-abs(w2*2.-1.),5.),bot=Z.y+Z.w;
     float low=exp(-max(bot-p.y,0.)/(5.+min(Z.w*.3,4.)+Z.w*.42))*smoothstep(Z.y-Z.w-22.,Z.y-Z.w+10.,p.y),mid=1.-.5*pow(min(abs(p.x-Z.x)/max(Z.z,1.),1.),2.);
-    vec3 add=flow*(vec3(.05,.17,.50)*(.25+w1*.75)+vec3(.14,.46,.95)*cau*.55*(.35+low))+flow*.85*low*mid*(vec3(.13,.40,.92)*(.7+.5*w1)+vec3(.42,.55,.48)*low*low*low);
+    vec3 add=flow*(tn(vec3(.05,.17,.50))*(.25+w1*.75)+tn(vec3(.14,.46,.95))*cau*.55*(.35+low))+flow*.85*low*mid*(tn(vec3(.13,.40,.92))*(.7+.5*w1)+vec3(.42,.55,.48)*low*low*low);
     float am=clamp(flow*(.10+.24*w1+cau*.34+low*mid*.72),0.,.86);
-    b=mix(b+add,mix(b,mix(vec3(.24,.48,1.),vec3(.50,.80,1.),cau),am),th);
+    b=mix(b+add,mix(b,mix(tn(vec3(.24,.48,1.)),tn(vec3(.50,.80,1.)),cau),am),th);
     // glaskant: ljus uppifrån, kall reflex nerifrån
     float ed=exp(d/5.5),hl=exp(d/1.3),up=pow(max(dot(n,normalize(vec2(-.35,-1.))),0.),2.),dn=pow(max(n.y,0.),3.);
-    b+=(1.-th)*(ed*(up*.20+dn*vec3(.10,.26,.52)*(.25+flow))+hl*.10);
+    b+=(1.-th)*(ed*(up*.20+dn*tn(vec3(.10,.26,.52))*(.25+flow))+hl*.10);
     b=mix(b,vec3(.70,.77,.92),th*clamp(ed*dn*.34+hl*.30,0.,1.));
     c.rgb=mix(c.rgb,b,a);c.a=mix(c.a,1.,a);
   }
@@ -361,14 +430,14 @@ void main(){
   float bar=mix(.55,1.,max(smoothstep(sb-14.,sb+12.,c0.y),smoothstep(46.,14.,length(c0-K.xy))));
   float E=en.x*near*rim*bar*(.62+.75*vn(c0/38.+T*.6));
   float R=mix(.3,1.42,clamp(E,0.,1.)),m=smoothstep(R+.45,R-.45,distance(bb,cb))*smoothstep(.02,.4,E);
-  float hu=vn(c0/60.);vec3 dc=mix(mix(vec3(.60,.77,1.),vec3(.82,.80,1.),hu),mix(vec3(.20,.42,1.),vec3(.45,.40,1.),hu),th);
+  float hu=vn(c0/60.);vec3 dc=mix(mix(tn(vec3(.60,.77,1.))*mix(1.,1.3,tc.a),vec3(.82,.80,1.),hu*(1.-tc.a*.6)),mix(tn(vec3(.20,.42,1.))*(1.-.42*tc.a*dot(tc.rgb,vec3(.21,.71,.07))),vec3(.45,.40,1.),hu*(1.-tc.a)),th);
   m*=clamp(.35+E,0.,.96);c.rgb=mix(c.rgb,dc,m);c.a=mix(c.a,1.,m);
   c.rgb+=(h21(gl_FragCoord.xy)-.5)/255.*c.a;
   o=vec4(min(c.rgb,vec3(c.a)),c.a);
 }`;
 const FL = (() => {
   const cv = $('#liq'); let gl = null, u = {}, qual = 1, slow = 12, seen = 0, born = 9, neck = 9, fall = false, dead = true, cMove = false, closing = false, cleared = false, quickOut = false, op = 0, wob = 0, flow = 0, T = 0, tgt = null, px = 0, py = 0, O = { x: 0, y: 0, r: 8 }, bn = .5, fl = .5, light = 0;
-  const sp = { x: [0, 0], y: [0, 0], w: [0, 0], h: [0, 0], r: [0, 0], ax: [0, 0], ay: [0, 0], bx: [0, 0], by: [0, 0], lv: [0, 0] }, WV = []; const cs = [0, 0], cw = [0, 0]; let CP = { on: false, x: 0, w: 0 }, hold = 0, mini = false; let R = [], LQ = { m: 0, f: 0, warm: 0, a: 0 };
+  const sp = { x: [0, 0], y: [0, 0], w: [0, 0], h: [0, 0], r: [0, 0], ax: [0, 0], ay: [0, 0], bx: [0, 0], by: [0, 0], lv: [0, 0] }, WV = []; const cs = [0, 0], cw = [0, 0], fv = [0, 0], tc = [.2, .45, 1, 0], th3 = [.2, .45, 1, 0]; let FI = { f: 0, on: 0, warm: 0 }, fa = 0, amp = 0, soft = false, fm = false, cm = false; let CP = { on: false, x: 0, w: 0 }, hold = 0, mini = false; let R = [], LQ = { m: 0, f: 0, warm: 0, a: 0 };
   function init() {
     try {
       gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
@@ -376,7 +445,7 @@ const FL = (() => {
       const mk = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; };
       const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}')); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, GLSL)); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
-      gl.useProgram(p); for (const n of ['S', 'D', 'T', 'rad', 'wob', 'op', 'flow', 'sb', 'nr', 'C', 'K', 'B', 'V', 'Q', 'R', 'kk', 'th', 'L', 'fk']) u[n] = gl.getUniformLocation(p, n);
+      gl.useProgram(p); for (const n of ['S', 'D', 'T', 'rad', 'wob', 'op', 'flow', 'sb', 'nr', 'C', 'K', 'B', 'V', 'Q', 'R', 'kk', 'th', 'L', 'fk', 'tc']) u[n] = gl.getUniformLocation(p, n);
       flat(false);
     } catch (e) { console.log('vätska av', e); gl = null; flat(true); }
   }
@@ -390,8 +459,12 @@ const FL = (() => {
     set(c, l) { bn = clamp(c.bounce / 100, 0, 1); fl = clamp(c.fluid / 100, 0, 1); if (light !== (l ? 1 : 0)) { light = l ? 1 : 0; cleared = false; wake(); } },
     size() { const w = Math.round(W * DPR * qual), h = Math.round(H * DPR * qual); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (gl) gl.viewport(0, 0, w, h); },
     // pillret: 1 = ute till höger om kameran, 0 = helt inne i hålet
-    chip(on, x, w) { const ch = CP.on !== on || CP.x !== x || CP.w !== w; CP = { on, x, w }; if (S.hide) cs[0] = cs[1] = 0; if (CALM) cs[0] = on ? 1 : 0; if (cs[0] < .02 || CALM) { cw[0] = w; cw[1] = 0; } if (ch) chipDom(); cleared = false; wake(); },
+    chip(on, x, w, tw) { soft = tw || soft && cw[1] !== 0; if (tw) soft = true; const ch = CP.on !== on || CP.x !== x || CP.w !== w; CP = { on, x, w }; if (S.hide) cs[0] = cs[1] = 0; if (CALM) cs[0] = on ? 1 : 0; if (cs[0] < .02 || CALM) { cw[0] = w; cw[1] = 0; } if (ch) chipDom(); cleared = false; wake(); },
     hold: () => Math.max(0, hold),
+    // vätskan i pillret: hur full den är, och en knuff som får den att guppa
+    fill(f, warm) { if (f == null) { if (FI.on) { FI.on = 0; cleared = false; wake(); } return; } if (fa < .02) { fv[0] = f; fv[1] = 0; } if (!FI.on || FI.warm !== (warm ? 1 : 0) || Math.abs(f - FI.f) * CP.w > .6) { FI = { f, on: 1, warm: warm ? 1 : 0 }; cleared = false; wake(); } },
+    kick(v) { if (CALM) return; amp = Math.min(9, Math.max(amp, v)); fv[1] += v * .12; cs[1] += v * .12; cleared = false; wake(); },
+    tint(c) { const a = c ? 1 : 0; if (c) { if (tc[3] < .02) tc.splice(0, 3, ...c); th3.splice(0, 3, ...c); } if (th3[3] !== a || c) { th3[3] = a; if (CALM) tc.splice(0, 4, ...th3); cleared = false; wake(); } },
     rows(list) { R = list.map((el, i) => { const o = R[i], n = { el, w: el.offsetWidth, x: o ? o.x : [sp.x[0], 0], y: o ? o.y : [sp.y[0], 0], hw: o ? o.hw : [20, 0], o: o ? o.o : 0 }; el.classList.toggle('flat', !gl); return n; }); },
     rowRects() { return R.map((r, i) => { const t = rowT(r, i); return [t.x - r.w / 2, t.y - 24, r.w, 48]; }); },
     level(m, f, warm) { LQ.m = m; if (m) { if (LQ.a < .02) sp.lv = [f, 0]; LQ.f = f; LQ.warm = warm ? 1 : 0; } },
@@ -411,14 +484,17 @@ const FL = (() => {
     tick(dt) {
       // pillret glider genom kamerahålet: snabbt in, fjädrande ut, och alltid efter kortet. det är vätska även i vila, så inget byts ut när det stannar
       const ct = CP.on && dead ? 1 : 0;
-      for (let i = 0; i < 4; i++) { step(cs, ct, ct ? 210 : 1100, ct ? ze(.52) : 1, dt / 4); step(cw, CP.w, 260, .9, dt / 4); }
+      for (let i = 0; i < 4; i++) { step(cs, ct, ct ? 210 : 1100, ct ? ze(.52) : 1, dt / 4); step(cw, CP.w, soft ? 420 : 260, soft ? ze(.5) : .9, dt / 4); if (FI.on) step(fv, FI.f, TW ? 700 : 130, TW ? 1 : ze(.42), dt / 4); }
+      fa += (FI.on - fa) * Math.min(1, dt * 9); if (Math.abs(fa - FI.on) < .01) fa = FI.on; amp = amp > .06 ? amp * Math.exp(-dt * 2.6) : 0; if (FI.on && Math.abs(fv[0] - FI.f) < .003 && Math.abs(fv[1]) < .01) { fv[0] = FI.f; fv[1] = 0; }
+      fm = fa !== FI.on || amp > 0 || FI.on && fv[0] !== FI.f; cm = false; for (let i = 0; i < 4; i++) { const e = th3[i] - tc[i]; if (Math.abs(e) < .004) tc[i] = th3[i]; else { tc[i] += e * Math.min(1, dt * 3.4); cm = true; } }
       if (!ct && cs[0] < .015) cs[0] = cs[1] = 0;
       if (Math.abs(cs[0] - ct) < .0012 && Math.abs(cs[1]) < .012) { cs[0] = ct; cs[1] = 0; } if (Math.abs(cw[0] - CP.w) < .06 && Math.abs(cw[1]) < .6) { cw[0] = CP.w; cw[1] = 0; }
       cMove = cs[0] !== ct || cw[0] !== CP.w; chipDom();
       if (dead) {
-        const live = cMove || WV.length > 0 || flow > 0 || wob > 0;
+        if (!cMove && !TW) soft = false;
+        const live = cMove || fm || cm || WV.length > 0 || flow > 0 || wob > 0;
         if (!live && cleared) { seen = 0; slow = 12; return false; }
-        T += dt; const v = Math.abs(cs[1]) * CP.w; wob += (Math.min(3.2, v * .011) * fl * 2 - wob) * Math.min(1, dt * (v > 60 ? 16 : 4.2)); if (!cMove && wob < .035) wob = 0;
+        T += dt; const v = Math.abs(cs[1]) * CP.w + (soft ? Math.abs(cw[1]) * .8 : 0) + amp * 26; wob += (Math.min(3.2, v * .011) * fl * 2 - wob) * Math.min(1, dt * (v > 60 ? 16 : 4.2)); if (!cMove && wob < .035) wob = 0;
         flow *= Math.exp(-dt / .42); if (flow < .008) flow = 0;
         for (let i = WV.length; i--;) if ((WV[i].t += dt) >= WV[i].d) WV.splice(i, 1);
         if (!live && qual < 1) { qual = 1; api.size(); } // vilobilden i full skärpa
@@ -462,7 +538,7 @@ const FL = (() => {
       let v = rv; for (const k of ['x', 'y', 'w', 'h', 'r']) v += Math.abs(sp[k][1]);
       if (v < 2 && wob < .07 && born > .9) wob = 0;
       const live = false;
-      return closing || fall || WV.length > 0 || flow > 0 || v > 2 || wob > 0 || born < .9 || neck < .8 || Math.abs(sp.lv[1]) > .004 || live;
+      return closing || fall || WV.length > 0 || flow > 0 || v > 2 || wob > 0 || born < .9 || neck < .8 || Math.abs(sp.lv[1]) > .004 || cm;
     }
   };
   function gone() { dead = true; wob = Math.min(wob, 1.5); flow = Math.max(flow, CALM || quickOut ? 0 : .75); closing = false; tgt = null; px = py = 0; op = 0; mini = false; card.dataset.m = ''; inn.style.transform = ''; }
@@ -479,7 +555,7 @@ const FL = (() => {
     gl.uniform4f(u.K, dead ? cam().x : O.x, dead ? cam().y : O.y, kr, (dead ? 24 : 40) * kn * (.3 + fl * 1.4) + 1);
     const ar = act * Math.min(h * .42, 24) * Math.min(1.3, fl * 2); gl.uniform3fv(u.B, [sp.ax[0], sp.ay[0], ar, sp.bx[0], sp.by[0], ar]);
     const RR = new Float32Array(12); if (!dead) R.forEach((r, i) => RR.set([r.x[0], r.y[0], Math.max(1, r.hw[0]), !fall && (r.on || r.o > .03) ? 24 : 0], i * 4)); if (cb && cb.w > 1) RR.set([cb.l + cb.w / 2, cb.y, cb.w / 2, cb.h / 2], 0); gl.uniform4fv(u.R, RR); gl.uniform1f(u.kk, cb ? 12 * (.35 + fl * 1.3) : (closing ? 26 : 9 + 20 * (1 - ss(.35, 1, born))) * (.35 + fl * 1.3));
-    const t = tgt, L = [0, 0, 0, 0]; gl.uniform4f(u.L, ...L);
+    const L = [0, 0, 0, 0]; if (cb && fa > .01 && (dead || hold > 0)) L.splice(0, 4, cb.l - 3 + (cb.w + 6) * clamp(fv[0], 0, 1.02), .8 + amp * .8, 2 + FI.warm, fa); gl.uniform4f(u.L, ...L); gl.uniform4f(u.tc, ...tc);
     const V = new Float32Array(20), Q = new Float32Array(20);
     WV.forEach((w, i) => { if (w.t < 0) return; const k = w.t / w.d, e = 1 - Math.pow(1 - k, 2.1), f = w.k ? w.R * (1 - k * (2 - k) * .5 - k * .5) : w.R * e, a = w.a * ss(0, .09, k) * (1 - ss(w.k ? .72 : .42, 1, k)); V.set([w.x, w.y, f, a], i * 4); Q.set([w.tail, w.lead, w.k ? -1 : 1, w.warm], i * 4); });
     gl.uniform4fv(u.V, V); gl.uniform4fv(u.Q, Q); gl.drawArrays(gl.TRIANGLES, 0, 3);

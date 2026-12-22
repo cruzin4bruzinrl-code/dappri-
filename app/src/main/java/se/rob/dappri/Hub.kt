@@ -50,6 +50,9 @@ class LiveInfo(
 ) {
     /** Tid som appen själv visar i notisen (t.ex. Samsungs stoppur), när den inte skickar en kronometer. */
     var tstr: String? = null
+    /** Android 16/17: appens egen korta text, och mätvärden. */
+    var crit: String? = null
+    var metrics: List<Metric> = emptyList()
     /** Andel kvar (1 → 0) för nedräkning, eller förlopp (0 → 1). */
     fun level(): Float? {
         if (progressMax > 0) return (progress.toFloat() / progressMax).coerceIn(0f, 1f)
@@ -69,28 +72,6 @@ class LiveInfo(
 
     fun fraction(): Float? =
         if (progressMax > 0) (progress.toFloat() / progressMax).coerceIn(0f, 1f) else null
-}
-
-/** En ny notis eller ett inkommande samtal som tittar fram en stund. */
-class PeekInfo(
-    val key: String,
-    val label: String,
-    val title: String,
-    val text: String,
-    val drawable: android.graphics.drawable.Drawable?,
-    val tint: Boolean,
-    val accent: Int,
-    val intent: PendingIntent?,
-    val call: Boolean,
-    val answer: PendingIntent?,
-    val decline: PendingIntent?,
-    val app: String = label,
-    val actions: List<Act> = emptyList(),
-    val time: Long = System.currentTimeMillis(),
-    val full: String = text,
-) {
-    /** Har avsändarbild → Droppkortet, annars Meniskkortet. */
-    val avatar get() = !tint && drawable != null && !call
 }
 
 /** En notisåtgärd: titel, vad som händer, och om den kräver textinmatning. */
@@ -140,45 +121,35 @@ object Tint {
 
 /** Användarens anpassningar. */
 class Cfg {
-    var size = 100; var width = 100; var round = 100; var border = 0; var shadow = 40; var fill = 94
-    var offX = 0; var offY = 0; var fs = 11
-    var tone = "neutral"; var mode = "dark"; var color = "blue"; var side = "right"
-    var bounce = "med"; var speed = "normal"
-    var frost = 50
-    var stretch = true; var haptic = true; var autoHide = true
-    var priv = true; var meet = true; var charge = true; var pay = true; var rec = true; var shot = true; var sys = true
-    var showArt = true; var showTitle = true; var showTime = true
-    var music = true; var timer = true; var call = true; var nav = true; var lock = true; var sleep = false; var inbox = true; var callTakeover = true; var callPeek = false
+    var bounce = 50; var fluid = 50
+    /** dark, light eller auto (följer telefonen) */
+    var theme = "dark"
+    var edge = "right"; var chip = true
+    var haptic = true; var lock = true; var autoHide = true
+    var music = true; var timer = true; var nav = true; var meet = true; var pay = true; var rec = true
+    /** Sådant som One UI redan visar själv: av från början så att inget visas dubbelt. */
+    var charge = false; var sound = false; var sys = false; var shot = false
+    var quietAuto = true; var quiet: Set<String> = emptySet()
 
     fun load(p: android.content.SharedPreferences) {
-        size = p.getInt("c_size", 100); width = p.getInt("c_width", 100); round = p.getInt("c_round", 100)
-        border = p.getInt("c_border", 0); shadow = p.getInt("c_shadow", 40); fill = p.getInt("c_fill", 94)
-        offX = p.getInt("c_offx", 0); offY = p.getInt("c_offy", 0); fs = p.getInt("c_fs", 11)
-        tone = p.getString("c_tone", "neutral") ?: "neutral"; mode = p.getString("c_mode", "dark") ?: "dark"
-        color = p.getString("c_color", "blue") ?: "blue"; side = p.getString("c_side", "right") ?: "right"
-        bounce = p.getString("c_bounce", "med") ?: "med"; speed = p.getString("c_speed", "normal") ?: "normal"
-        stretch = p.getBoolean("c_stretch", true); haptic = p.getBoolean("c_haptic", true); autoHide = p.getBoolean("c_autohide", true)
-        showArt = p.getBoolean("c_art", true); showTitle = p.getBoolean("c_title", true); showTime = p.getBoolean("c_time", true)
-        music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); call = p.getBoolean("c_call", true)
-        nav = p.getBoolean("c_nav", true); lock = p.getBoolean("c_lock", true); sleep = p.getBoolean("c_sleep", false)
-        priv = p.getBoolean("c_priv", true); meet = p.getBoolean("c_meet", true); charge = p.getBoolean("c_charge", true)
-        pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true); shot = p.getBoolean("c_shot", true); sys = p.getBoolean("c_sys", true)
-        frost = p.getInt("c_frost", 50); inbox = p.getBoolean("c_inbox", true); callTakeover = p.getBoolean("c_calltake", true); callPeek = p.getBoolean("c_callpeek", false)
+        bounce = p.getInt("bounce", 50); fluid = p.getInt("fluid", 50)
+        theme = p.getString("theme2", "dark") ?: "dark"
+        edge = p.getString("edge", "right") ?: "right"; chip = p.getBoolean("chip", true)
+        haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", true); autoHide = p.getBoolean("c_autohide", true)
+        music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); nav = p.getBoolean("c_nav", true)
+        meet = p.getBoolean("c_meet", true); pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)
+        charge = p.getBoolean("s_charge", false); sound = p.getBoolean("s_sound", false); sys = p.getBoolean("s_sys", false); shot = p.getBoolean("s_shot", false)
+        quietAuto = p.getBoolean("quiet_auto", true); quiet = p.getStringSet("quiet", emptySet())?.toSet() ?: emptySet()
     }
 
-    /** Färg på förlopp och detaljer: vit i neutral ton, omslagets färg, eller egen färg. */
-    fun accent(): Int? = when (tone) {
-        "neutral" -> 0xFFFFFFFF.toInt()
-        "cover" -> null
-        else -> when (color) {
-            "green" -> 0xFF86EFAC.toInt(); "purple" -> 0xFFC4B5FD.toInt(); "orange" -> 0xFFFDBA74.toInt()
-            "pink" -> 0xFFF9A8D4.toInt(); else -> 0xFF7DD3FC.toInt()
-        }
+    fun light(c: android.content.Context): Boolean = when (theme) {
+        "light" -> true
+        "auto" -> c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES
+        else -> false
     }
 
-    /** Vilken grupp en pågående aktivitet hör till. */
     fun allows(l: LiveInfo): Boolean = when (l.label) {
-        "Samtal" -> call && callPeek
+        "Samtal" -> false // Samsungs egen samtalsvy sköter samtal
         "Navigering" -> nav
         "dappri" -> true
         "Laddar" -> charge
@@ -188,153 +159,70 @@ class Cfg {
     }
 }
 
+/** Android 17: ett av upp till tre mätvärden i en notis. zero = klockslag då tiden är noll, om värdet tickar. */
+class Metric(val label: String, val value: String, val zero: Long?, val down: Boolean)
+
 object Hub {
     val cfg = Cfg()
-
     var media: MediaInfo? = null
     val lives = LinkedHashMap<String, LiveInfo>()
 
     var demo = false
     var serviceUp = false
     var listenerUp = false
-    var status = ""
     var env = ""
     var fgPkg = ""
+    /** Var Samsungs ikoner börjar till höger i statusraden, och tangentbordets överkant. I punkter. */
+    var freeRight = 0f; var imeTop = 0f
     var lastError: String? = null
-    @Volatile var blurOk = false
-    val semOk: Boolean by lazy { try { Class.forName("android.view.SemBlurInfo"); true } catch (e: Throwable) { false } }
-    var frostInfo = "-"
 
     fun err(where: String, e: Throwable) {
         val st = e.stackTrace.take(4).joinToString(" ← ") { "${it.fileName}:${it.lineNumber}" }
         lastError = "$where: ${e.javaClass.simpleName}: ${e.message} @ $st"
         android.util.Log.e("dappri", where, e)
     }
-    var style = "ink"
 
     /** Felsökning: de senaste pågående notiserna och hur dappri tolkade dem. */
     val ongoingDbg = LinkedHashMap<String, String>()
 
-    /** Aura: ringen runt kameran lyser kort i en färg (grön betalning, rött lågt batteri). */
-    var flashColor = 0; var flashFrac = 1f; var flashUntil = 0L
-    fun flash(color: Int, frac: Float, ms: Long) { flashColor = color; flashFrac = frac; flashUntil = SystemClock.uptimeMillis() + ms; changed() }
-    fun flashing() = SystemClock.uptimeMillis() < flashUntil
-
-    /** Korta besked: visas en stund i dappri och försvinner sedan av sig själva. */
-    var toastKey = ""; var toastTitle = ""; var toastSub = ""; var toastIcon = ""; var toastAt = 0L
-    /** Bild i beskedet (skärmbild), och filen som öppnas eller delas när man trycker. */
-    var toastImg = ""; var toastUri: android.net.Uri? = null; var toastMime = ""; var toastMs = 2600L
-    fun toast(title: String, sub: String, icon: String, img: String = "", uri: android.net.Uri? = null, mime: String = "", ms: Long = 2600L) {
-        toastAt = SystemClock.uptimeMillis(); toastKey = "t$toastAt"; toastTitle = title; toastSub = sub; toastIcon = icon
+    /** Korta besked: visas en stund och försvinner sedan av sig själva. secret = innehållet döljs på låsskärmen. */
+    var toastKey = ""; var toastTitle = ""; var toastSub = ""; var toastIcon = ""; var toastAt = 0L; var toastSecret = false
+    var toastImg = ""; var toastUri: android.net.Uri? = null; var toastMime = ""; var toastMs = 2800L
+    fun toast(title: String, sub: String, icon: String, img: String = "", uri: android.net.Uri? = null, mime: String = "", ms: Long = 2800L, secret: Boolean = false) {
+        toastAt = SystemClock.uptimeMillis(); toastKey = "t$toastAt"; toastTitle = title; toastSub = sub; toastIcon = icon; toastSecret = secret
         toastImg = img; toastUri = uri; toastMime = mime; toastMs = ms; changed()
     }
     fun toastLive() = toastKey.isNotEmpty() && SystemClock.uptimeMillis() - toastAt < toastMs + 400
 
-    /** Kamera eller mikrofon används just nu (av någon app). */
-    var camInUse = false; var micInUse = false
-    var theme = "liquid"
-    var peek: PeekInfo? = null
-        private set
-    /** Pärlbandet: notiser som kommit medan en annan visades. */
-    val peeks = mutableListOf<PeekInfo>()
-    var peekSel = 0
-        private set
-
-    fun pushPeek(p: PeekInfo) {
-        if (p.call) { peeks.clear(); peeks += p; peekSel = 0 }
-        else if (peek?.call == true) return
-        else {
-            val i = peeks.indexOfFirst { it.key == p.key }
-            if (i >= 0) peeks[i] = p else { peeks.add(0, p); if (peeks.size > 6) peeks.removeAt(peeks.size - 1) }
-            peekSel = 0
-        }
-        peek = peeks.getOrNull(peekSel)
-    }
-
-    fun removePeek(key: String): Boolean {
-        val i = peeks.indexOfFirst { it.key == key }
-        if (i < 0) return false
-        peeks.removeAt(i)
-        peekSel = peekSel.coerceAtMost((peeks.size - 1).coerceAtLeast(0))
-        peek = peeks.getOrNull(peekSel)
-        return true
-    }
-
-    fun selectPeek(i: Int) {
-        if (peeks.isEmpty()) return
-        peekSel = i.coerceIn(0, peeks.size - 1)
-        peek = peeks[peekSel]
-    }
-
-    fun clearPeeks() { peeks.clear(); peekSel = 0; peek = null }
-
-    /** Alla vanliga notiser som ligger kvar – dapprins egen notislista. */
-    val inbox = LinkedHashMap<String, PeekInfo>()
-    var cancelFn: ((String) -> Unit)? = null
-    fun inboxList(): List<PeekInfo> = if (cfg.inbox) inbox.values.reversed() else emptyList()
-
-    /** Sedda notiser: öppnad panel eller dapprins lista räknas som läst. */
-    val seen = HashSet<String>()
-    fun unreadList(): List<PeekInfo> = inboxList().filter { it.key !in seen }
-    fun markSeen() { seen.addAll(inbox.keys); seen.retainAll(inbox.keys) }
-
-    /** Historik: borttagna notiser sparas i ett dygn. */
-    val history = LinkedHashMap<String, PeekInfo>()
-    val removedAt = HashMap<String, Long>()
-    fun historyList(): List<PeekInfo> {
-        val cut = System.currentTimeMillis() - 24 * 3600_000L
-        removedAt.filterValues { it < cut }.keys.toList().forEach { history.remove(it); removedAt.remove(it) }
-        return history.values.reversed()
-    }
-    fun toHistory(p: PeekInfo) {
-        history.remove(p.key); history[p.key] = p; removedAt[p.key] = System.currentTimeMillis()
-        while (history.size > 120) { val k = history.keys.first(); history.remove(k); removedAt.remove(k) }
-    }
-    var peekOn = true
     private var demoPlaying = true
-    private var demoPos = 92_000L
+    private var demoPos = 71_000L
     private var demoAt = SystemClock.elapsedRealtime()
-    private val demoTimerEnd = System.currentTimeMillis() + 5 * 60_000L + 2_000L
+    private var demoEnd = 0L
 
     private val listeners = mutableListOf<() -> Unit>()
     fun listen(l: () -> Unit) { listeners += l }
     fun unlisten(l: () -> Unit) { listeners -= l }
     fun changed() { listeners.toList().forEach { it() } }
+    /** Öppnar fältet, till exempel från snabbknappen i inställningarna. */
+    var openFn: (() -> Unit)? = null
 
-    fun currentMedia(): MediaInfo? {
-        if (!cfg.music) return null
-        val m = rawMedia() ?: return null
-        val o = cfg.accent() ?: return m
-        val ink = Tint.fromColor(o).second
-        return MediaInfo(m.controller, m.title, m.artist, m.art, m.durationMs, m.playing, m.posMs, m.posAt, m.speed, m.pkg, o, ink)
-    }
-
-    private fun rawMedia(): MediaInfo? {
-        if (!demo) return media
-        val (acc, ink) = Tint.fromColor(0xFFFF7A59.toInt())
-        return MediaInfo(null, "Kun Herran Kammar", "Suno · demo", null, 208_000L, demoPlaying,
-            demoPos, demoAt, 1f, "demo", acc, ink)
+    fun currentMedia(): MediaInfo? = when {
+        !cfg.music -> null
+        demo -> MediaInfo(null, "Isvägen", "Prov", null, 214_000L, demoPlaying, demoPos, demoAt, 1f, "demo", 0, 0)
+        else -> media
     }
 
     fun currentLives(): List<LiveInfo> {
-        val list = rawLives().filter { cfg.allows(it) }
-        val o = cfg.accent() ?: return list
-        return list.map { LiveInfo(it.key, it.pkg, it.label, it.title, it.text, it.whenMs, it.chrono, it.countDown, it.progress, it.progressMax, it.intent, it.icon, o, it.actions, it.firstSeen) }
-    }
-
-    private fun rawLives(): List<LiveInfo> {
-        val real = lives.values.toList()
+        val real = lives.values.filter { cfg.allows(it) }
         if (!demo) return real
-        val demoLive = LiveInfo("demo-timer", "demo", "Timer", "Pasta", "Tryck för att öppna",
-            demoTimerEnd, true, true, 0, 0, null, null, 0xFFC4B5FD.toInt())
-        return listOf(demoLive) + real
+        val now = System.currentTimeMillis()
+        if (demoEnd < now) demoEnd = now + 5 * 60_000L
+        return listOf(LiveInfo("demo-timer", "demo", "Timer", "Prov", "", demoEnd, true, true, 0, 0, null, null, 0, firstSeen = demoEnd - 8 * 60_000L)) + real
     }
 
     fun toggleDemoPlay() {
-        val m = rawMedia() ?: return
-        demoPos = m.position()
-        demoAt = SystemClock.elapsedRealtime()
-        demoPlaying = !demoPlaying
+        val m = currentMedia() ?: return
+        demoPos = m.position(); demoAt = SystemClock.elapsedRealtime(); demoPlaying = !demoPlaying
         changed()
     }
 }

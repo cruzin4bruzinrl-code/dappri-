@@ -20,10 +20,6 @@ object Sz {
         return (out + err).trim()
     }
 
-    /** Ger dappri rätt att ändra systeminställningar och slår på suddning bakom fönster. */
-    fun setup(pkg: String): String {
-        val r = exec("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS; settings put global disable_window_blurs 0; echo sf=$(getprop ro.surface_flinger.supports_background_blur)")
-        Hub.frostInfo = r.lines().lastOrNull { it.startsWith("sf=") } ?: r.take(60)
-        return r
-    }
+    /** Rätten som bankpausen behöver för att kunna slå på dappri igen. */
+    fun grant(pkg: String): String = exec("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS")
 }

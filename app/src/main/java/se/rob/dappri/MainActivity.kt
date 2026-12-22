@@ -1,318 +1,188 @@
 package se.rob.dappri
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Gravity
+import android.util.Base64
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Switch
-import android.widget.TextView
+import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
+/** Inställningarna: sidan assets/installningar.html. Allt som ändras syns direkt i dappri. */
 class MainActivity : Activity() {
 
-    private val d by lazy { resources.displayMetrics.density }
-    private fun dp(v: Int) = (v * d).toInt()
+    private val prefs by lazy { getSharedPreferences("dappri", MODE_PRIVATE) }
+    private lateinit var web: WebView
+    private var ready = false
+    private var upd = ""
+    private var insTop = 0; private var insBot = 0
 
-    private lateinit var a11yState: TextView
-    private lateinit var notifState: TextView
-    private lateinit var installState: TextView
-    private lateinit var updateText: TextView
-    private lateinit var diag: TextView
-    private lateinit var calState: TextView
-    private lateinit var mediaState: TextView
-
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = 0xFF0B0D12.toInt()
-
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(56), dp(22), dp(40))
+        window.setDecorFitsSystemWindows(false)
+        Hub.cfg.load(prefs)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.allowFileAccess = true
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.addJavascriptInterface(Bridge(), "App")
+        web.setOnApplyWindowInsetsListener { _, i ->
+            val b = i.getInsets(android.view.WindowInsets.Type.systemBars()); val d = resources.displayMetrics.density
+            insTop = (b.top / d).toInt(); insBot = (b.bottom / d).toInt(); send(); i
         }
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(0xFF0B0D12.toInt())
-            addView(col)
+        setContentView(web)
+        bars()
+        web.loadUrl("file:///android_asset/installningar.html")
+        try { rikka.shizuku.Shizuku.addRequestPermissionResultListener(sz) } catch (e: Throwable) { }
+        handleIntent(intent)
+    }
+
+    private val sz = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, r -> if (r == PackageManager.PERMISSION_GRANTED) grant() }
+
+    private fun bars() {
+        val l = Hub.cfg.light(this); val m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        web.setBackgroundColor(if (l) 0xFFF3F5FA.toInt() else 0xFF0B0C10.toInt())
+        window.insetsController?.setSystemBarsAppearance(if (l) m else 0, m)
+    }
+
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); bars(); send() }
+    override fun onResume() { super.onResume(); send() }
+    override fun onStop() { super.onStop(); if (Hub.demo) { Hub.demo = false; Hub.changed() } }
+    override fun onDestroy() {
+        try { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(sz) } catch (e: Throwable) { }
+        web.destroy(); super.onDestroy()
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleIntent(intent) }
+    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(c, p, r); send() }
+
+    private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    private fun send() {
+        if (!ready) return
+        val c = Hub.cfg; val nm = getSystemService(NotificationManager::class.java)
+        val o = JSONObject()
+        o.put("v", BuildConfig.VERSION_CODE); o.put("light", c.light(this)); o.put("top", insTop); o.put("bot", insBot); o.put("upd", upd); o.put("demo", Hub.demo)
+        o.put("ok", JSONObject().put("svc", Pause.on(this)).put("notif", nm.isNotificationListenerAccessGranted(ComponentName(this, ActivityListener::class.java)))
+            .put("inst", packageManager.canRequestPackageInstalls()).put("cal", has(Manifest.permission.READ_CALENDAR)).put("img", has(Manifest.permission.READ_MEDIA_IMAGES)).put("bank", Pause.allowed(this)))
+        o.put("cfg", JSONObject().put("bounce", c.bounce).put("fluid", c.fluid).put("theme2", c.theme).put("edge", c.edge).put("chip", c.chip).put("c_haptic", c.haptic).put("c_lock", c.lock).put("c_autohide", c.autoHide)
+            .put("c_music", c.music).put("c_timer", c.timer).put("c_nav", c.nav).put("c_meet", c.meet).put("c_pay", c.pay).put("c_rec", c.rec)
+            .put("s_charge", c.charge).put("s_sound", c.sound).put("s_sys", c.sys).put("s_shot", c.shot).put("quiet_auto", c.quietAuto))
+        o.put("quiet", JSONArray(c.quiet.toList()))
+        o.put("diag", buildString {
+            appendLine("dappri ${if (Hub.serviceUp) "igång" else "inte igång"}, notiser ${if (Hub.listenerUp) "anslutna" else "inte anslutna"}")
+            appendLine("app: ${Hub.fgPkg}"); appendLine("miljö: ${Hub.env}"); appendLine("fel: ${Hub.lastError ?: "inget"}"); appendLine("krasch: ${prefs.getString("crash", null) ?: "ingen"}")
+            append(Hub.ongoingDbg.values.reversed().joinToString("\n"))
+        })
+        web.evaluateJavascript("SET(${o})", null)
+    }
+
+    private fun toast(t: String) { upd = t; send() }
+
+    private fun grant() {
+        Thread {
+            val r = try { Sz.grant(packageName) } catch (e: Throwable) { e.message ?: "fel" }
+            runOnUiThread { if (Pause.allowed(this)) send() else toast("Shizuku svarade: ${r.take(120)}") }
+        }.start()
+    }
+
+    private fun go(a: String) {
+        when (a) {
+            "svc" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "notif" -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            "inst" -> startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            "cal" -> requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 8)
+            "img" -> requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO), 9)
+            "bank" -> if (Sz.granted()) grant() else if (Sz.running()) rikka.shizuku.Shizuku.requestPermission(7) else toast("Starta Shizuku först och försök igen.")
+            "tile" -> if (Build.VERSION.SDK_INT >= 33) getSystemService(android.app.StatusBarManager::class.java)
+                .requestAddTileService(ComponentName(this, BankTile::class.java), "dappri", android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_fg), mainExecutor) { }
+            "pause" -> { val on = Pause.on(this); if (!Pause.set(this, !on)) toast("Tryck på Tillåt med Shizuku först."); web.postDelayed({ send() }, 600) }
+            "try" -> { Hub.demo = true; Hub.changed(); web.postDelayed({ Hub.openFn?.invoke() }, 250) }
+            "open" -> Hub.openFn?.invoke()
+            "demo0" -> { Hub.demo = false; Hub.changed() }
+            "update" -> checkUpdate()
+            "clear" -> { prefs.edit().remove("crash").apply(); Hub.lastError = null; send() }
         }
-        setContentView(scroll)
+    }
 
-        col.addView(label("dappri", 40f, Color.WHITE, true))
-        col.addView(label("Tumhjulet – svep i sidled mellan allt som pågår, håll in för att spola eller ställa lampan, dra ner för mer. Inne i appar en smal remsa runt kameran.", 15f, 0xB3FFFFFF.toInt(), false).apply {
-            setPadding(0, dp(6), 0, dp(24))
-        })
-
-        a11yState = state()
-        col.addView(card("1 · Visa dappri", "Slå på dappri under Installerade appar i Tillgänglighet. Då kan dappri ligga ovanpå allt.",
-            a11yState, "Öppna tillgänglighet") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
-
-        notifState = state()
-        col.addView(card("2 · Notisåtkomst", "Låter dappri se musik, timer, tidtagarur, alarm, vägbeskrivning och nedladdningar.",
-            notifState, "Ge åtkomst") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        })
-
-        installState = state()
-        col.addView(card("3 · Självuppdatering", "Tillåt att dappri installerar sina egna nya versioner från GitHub.",
-            installState, "Tillåt") {
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-        })
-
-        calState = state()
-        col.addView(card("4 · Kalender", "Valfritt: visar nästa möte med nedräkning 15 minuter innan.",
-            calState, "Ge tillgång till kalendern") {
-            requestPermissions(arrayOf(android.Manifest.permission.READ_CALENDAR), 8)
-        })
-
-        mediaState = state()
-        col.addView(card("5 · Bilder och videor", "Valfritt: visar skärmbilden och sparade skärminspelningar i dappri, med Visa och Dela.",
-            mediaState, "Ge tillgång till bilder") {
-            requestPermissions(arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO), 9)
-        })
-
-        val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
-        prefs.edit().putString("style", "aura").apply()
-        Hub.style = "aura"
-        val demo = Switch(this).apply {
-            text = "Demoläge – visa låtsasmusik och en timer"
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            isChecked = prefs.getBoolean("demo", false)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = round(0xFF17171F.toInt())
-            setOnCheckedChangeListener { _, on ->
-                prefs.edit().putBoolean("demo", on).apply()
-                Hub.demo = on
-                Hub.changed()
+    inner class Bridge {
+        @JavascriptInterface fun ready() { runOnUiThread { ready = true; send() } }
+        @JavascriptInterface fun go(a: String) { runOnUiThread { try { this@MainActivity.go(a) } catch (e: Throwable) { Hub.err("inställning", e); toast("Det gick inte att öppna.") } } }
+        @JavascriptInterface fun set(k: String, v: String) {
+            runOnUiThread {
+                val e = prefs.edit()
+                when (k) {
+                    "bounce", "fluid" -> e.putInt(k, v.toIntOrNull() ?: 50)
+                    "theme2", "edge" -> e.putString(k, v)
+                    "quiet" -> { val a = JSONArray(v); e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+                    else -> e.putBoolean(k, v == "true")
+                }
+                e.apply(); Hub.cfg.load(prefs); Hub.changed()
+                if (k == "theme2") { bars(); send() }
             }
         }
-        col.addView(demo, lp(top = 12))
-
-        fun applyCfg() { Hub.cfg.load(prefs); Hub.changed() }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(12))
-            background = round(0xFF17171F.toInt())
+        @JavascriptInterface fun apps() {
+            Thread {
+                val a = JSONArray()
+                try {
+                    val pm = packageManager
+                    pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                        .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != packageName }
+                        .map { it to it.loadLabel(pm).toString() }.sortedBy { it.second.lowercase() }.forEach { (i, n) ->
+                            val b = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888); val dr = i.loadIcon(pm)
+                            dr.setBounds(0, 0, 72, 72); dr.draw(Canvas(b)); val out = ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.PNG, 90, out)
+                            a.put(JSONObject().put("p", i.activityInfo.packageName).put("n", n).put("i", "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)))
+                        }
+                } catch (e: Throwable) { Hub.err("applista", e) }
+                runOnUiThread { web.evaluateJavascript("APPS($a)", null) }
+            }.start()
         }
-        box.addView(label("VISA I DAPPRI", 12f, 0xFFA1A1AD.toInt(), true))
-        col.addView(box, lp(top = 12))
-        fun toggle(name: String, key: String, def: Boolean) {
-            box.addView(Switch(this).apply {
-                text = name; setTextColor(Color.WHITE); textSize = 14f
-                isChecked = prefs.getBoolean(key, def)
-                minHeight = dp(48)
-                setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply(); applyCfg() }
-            })
-        }
-        toggle("Musik och media", "c_music", true)
-        toggle("Timer, tidtagarur, alarm och nedladdningar", "c_timer", true)
-        toggle("Vägbeskrivning", "c_nav", true)
-        toggle("Laddning och lågt batteri", "c_charge", true)
-        toggle("Betalningar tänder ringen grönt", "c_pay", true)
-        toggle("Skärminspelning", "c_rec", true)
-        toggle("Skärmbilder och sparade inspelningar", "c_shot", true)
-        toggle("Stör ej, flygplansläge och energisparläge", "c_sys", true)
-        toggle("Nästa möte (inom 15 min)", "c_meet", true)
-        toggle("Prick när kamera eller mikrofon används", "c_priv", true)
-        toggle("På låsskärmen", "c_lock", true)
-        toggle("Göm vid notispanel och helskärm", "c_autohide", true)
-        toggle("Haptik", "c_haptic", true)
-
-        updateText = label("Version v${BuildConfig.VERSION_CODE}", 14f, 0xB3FFFFFF.toInt(), false)
-        val upd = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = round(0xFF17171F.toInt())
-            addView(updateText)
-            addView(button("Sök uppdatering") { checkUpdate(install = true) }, lp(top = 10))
-        }
-        col.addView(upd, lp(top = 12))
-
-        col.addView(label(
-            "Tips\n" +
-                "• Grått och låst? Appinfo › ⋮ › Tillåt begränsade inställningar, och försök igen.\n" +
-                "• Stäng av Samsungs egen Now Bar i Inställningar (sök \"Now bar\") så krockar de inte.\n" +
-                "• Tryck på glaset för att fälla ut. Svep i sidled för att byta, svep uppåt för att gömma. Tryck på kameran för att ta fram det igen.",
-            13f, 0x99FFFFFF.toInt(), false,
-        ).apply { setLineSpacing(0f, 1.35f) }, lp(top = 22))
-
-        diag = label("", 12f, 0xCCFFFFFF.toInt(), false).apply {
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = round(0xFF1F1A12.toInt())
-            setTextIsSelectable(true)
-            typeface = Typeface.MONOSPACE
-        }
-        col.addView(label("Felsökning", 17f, Color.WHITE, true), lp(top = 22))
-        col.addView(diag, lp(top = 8))
-        col.addView(button("Uppdatera felsökning") { refreshDiag() }, lp(top = 8))
-        col.addView(button("Rensa kraschlogg") {
-            getSharedPreferences("dappri", MODE_PRIVATE).edit().remove("crash").apply(); Hub.lastError = null; refreshDiag()
-        }, lp(top = 8))
-
-        handleIntent(intent)
-    }
-
-    private var showFrost: () -> Unit = {}
-    private var szListener: rikka.shizuku.Shizuku.OnRequestPermissionResultListener? = null
-
-    override fun onDestroy() {
-        try { szListener?.let { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(it) } } catch (e: Throwable) { }
-        super.onDestroy()
-    }
-
-    private fun refreshDiag() {
-        val m = Hub.currentMedia()
-        val crash = getSharedPreferences("dappri", MODE_PRIVATE).getString("crash", null)
-        diag.text = buildString {
-            appendLine("version   v${BuildConfig.VERSION_CODE}")
-            appendLine("droppen   ${if (Hub.serviceUp) "igång" else "INTE igång"}")
-            appendLine("notiser   ${if (Hub.listenerUp) "ansluten" else "INTE ansluten"}")
-            appendLine("media     ${m?.title ?: "-"} ${if (m?.playing == true) "(spelar)" else ""}")
-            appendLine("aktivitet ${Hub.currentLives().size} st")
-            appendLine("status    ${Hub.status}")
-            appendLine("miljö     ${Hub.env}")
-            appendLine("fel       ${Hub.lastError ?: "-"}")
-            appendLine("glas      ${if (Hub.blurOk) "android" else if (Hub.semOk) "samsung" else "av"} · ${Hub.frostInfo}")
-            appendLine("krasch    ${crash ?: "-"}")
-            appendLine("pågående notiser (senaste):")
-            if (Hub.ongoingDbg.isEmpty()) append("  inga") else append(Hub.ongoingDbg.values.reversed().joinToString("\n") { "  $it" })
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        try { showFrost() } catch (e: Throwable) { }
-        refreshStates()
-        refreshDiag()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleIntent(intent)
     }
 
     private fun handleIntent(i: Intent?) {
         when (i?.action) {
-            "se.rob.dappri.DEMO" -> { val on = i.getBooleanExtra("on", true); getSharedPreferences("dappri", MODE_PRIVATE).edit().putBoolean("demo", on).apply(); Hub.demo = on; Hub.changed(); finish() }
-            Updater.ACTION_UPDATE -> checkUpdate(install = true)
-            Updater.ACTION_STATUS -> {
-                when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
-                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                        @Suppress("DEPRECATION") val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                        if (confirm != null) startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    PackageInstaller.STATUS_SUCCESS -> updateText.text = "Uppdaterad!"
-                    else -> updateText.text = "Installationen avbröts: " +
-                        (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "okänt fel")
+            "se.rob.dappri.DEMO" -> { Hub.demo = i.getBooleanExtra("on", true); Hub.changed(); moveTaskToBack(true) }
+            Updater.ACTION_UPDATE -> checkUpdate()
+            Updater.ACTION_STATUS -> when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION") val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                    if (confirm != null) startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
+                PackageInstaller.STATUS_SUCCESS -> toast("Uppdaterad!")
+                else -> toast("Installationen avbröts: " + (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "okänt fel"))
             }
         }
     }
 
-    private fun checkUpdate(install: Boolean) {
-        updateText.text = "Söker…"
+    private fun checkUpdate() {
+        toast("Söker…")
         Thread {
             val r = try { Updater.check() } catch (e: Exception) { null }
             runOnUiThread {
-                if (r == null) {
-                    updateText.text = "Version v${BuildConfig.VERSION_CODE} – senaste"
-                } else if (install) {
-                    if (!packageManager.canRequestPackageInstalls()) {
-                        updateText.text = "v${r.code} finns. Slå på steg 3 först."
-                        return@runOnUiThread
-                    }
-                    updateText.text = "Laddar ner v${r.code}…"
-                    Thread {
-                        try {
-                            Updater.install(this, r)
-                            runOnUiThread { updateText.text = "Installerar v${r.code}…" }
-                        } catch (e: Exception) {
-                            runOnUiThread { updateText.text = "Nedladdning misslyckades: ${e.message}" }
-                        }
-                    }.start()
-                } else {
-                    updateText.text = "v${r.code} finns"
-                }
+                if (r == null) { toast("Du har den senaste versionen."); return@runOnUiThread }
+                if (!packageManager.canRequestPackageInstalls()) { toast("v${r.code} finns. Tillåt självuppdatering först."); return@runOnUiThread }
+                toast("Laddar ner v${r.code}…")
+                Thread {
+                    try { Updater.install(this, r); runOnUiThread { toast("Installerar v${r.code}…") } }
+                    catch (e: Exception) { runOnUiThread { toast("Nedladdningen misslyckades: ${e.message}") } }
+                }.start()
             }
         }.start()
-    }
-
-    private fun refreshStates() {
-        val a11yOn = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.contains("$packageName/") == true
-        val nm = getSystemService(NotificationManager::class.java)
-        val notifOn = nm.isNotificationListenerAccessGranted(ComponentName(this, ActivityListener::class.java))
-        val installOn = packageManager.canRequestPackageInstalls()
-        setState(a11yState, a11yOn); setState(notifState, notifOn); setState(installState, installOn)
-        setState(calState, checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        setState(mediaState, checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-    }
-
-    // ---------- små UI-hjälpare ----------
-
-    private fun round(color: Int, r: Int = 24) = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(r).toFloat()
-    }
-
-    private fun lp(top: Int = 0) = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { topMargin = dp(top) }
-
-    private fun label(t: String, size: Float, color: Int, bold: Boolean) = TextView(this).apply {
-        text = t; textSize = size; setTextColor(color)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-    }
-
-    private fun state() = label("", 12f, Color.WHITE, true).apply {
-        setPadding(dp(10), dp(4), dp(10), dp(4))
-    }
-
-    private fun setState(v: TextView, on: Boolean) {
-        v.text = if (on) "PÅ" else "AV"
-        v.setTextColor(if (on) 0xFF0B0D12.toInt() else Color.WHITE)
-        v.background = round(if (on) 0xFF7DD3FC.toInt() else 0xFF3A3A48.toInt(), 12)
-    }
-
-    private fun button(t: String, onClick: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = 14f
-        setTextColor(0xFF0B0D12.toInt())
-        background = round(Color.WHITE, 22)
-        minHeight = dp(48)
-        setOnClickListener { onClick() }
-    }
-
-    private fun card(title: String, desc: String, stateView: TextView, btn: String, onClick: () -> Unit): View {
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(label(title, 17f, Color.WHITE, true),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(stateView)
-        }
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = round(0xFF17171F.toInt())
-            addView(head)
-            addView(label(desc, 14f, 0xB3FFFFFF.toInt(), false).apply { setPadding(0, dp(6), 0, dp(12)) })
-            addView(button(btn, onClick))
-            layoutParams = lp(top = 12)
-        }
     }
 }

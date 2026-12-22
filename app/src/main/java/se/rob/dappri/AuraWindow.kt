@@ -28,7 +28,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.roundToInt
 
 /**
- * Aura: samma sida som prototypen (assets/aura.html) körs i ett genomskinligt fönster ovanpå allt.
+ * dappri: sidan assets/dappri.html körs i ett genomskinligt fönster ovanpå allt.
  * Android skickar läget (musik, timer, alarm, laddning, lampa …) till sidan, och sidan säger vilka ytor som går att trycka på.
  */
 @SuppressLint("ViewConstructor", "SetJavaScriptEnabled")
@@ -86,14 +86,13 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             wm.addView(this, params)
             attached = true
         } catch (e: Throwable) { Hub.err("aura-fönster", e); return }
-        web.loadUrl("file:///android_asset/tumhjul.html")
+        web.loadUrl("file:///android_asset/dappri.html")
         Hub.listen(onHub)
+        Hub.openFn = { js("AURA.open()") }
         try {
             cam.registerTorchCallback(torchCb, handler)
-            cam.registerAvailabilityCallback(camCb, handler)
             findTorch()
         } catch (e: Throwable) { Hub.err("lampa", e) }
-        try { ctx.getSystemService(android.media.AudioManager::class.java).registerAudioRecordingCallback(micCb, handler) } catch (e: Throwable) { }
         try { ctx.getSystemService(android.media.AudioManager::class.java).registerAudioDeviceCallback(devCb, handler) } catch (e: Throwable) { }
         try { ctx.registerReceiver(ringRx, android.content.IntentFilter(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION), Context.RECEIVER_EXPORTED) } catch (e: Throwable) { }
         handler.postDelayed({ devReady = true }, 3000)
@@ -102,10 +101,9 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     }
 
     fun detach() {
-        Hub.unlisten(onHub)
+        Hub.unlisten(onHub); Hub.openFn = null
         handler.removeCallbacksAndMessages(null)
-        try { cam.unregisterTorchCallback(torchCb); cam.unregisterAvailabilityCallback(camCb) } catch (e: Throwable) { }
-        try { ctx.getSystemService(android.media.AudioManager::class.java).unregisterAudioRecordingCallback(micCb) } catch (e: Throwable) { }
+        try { cam.unregisterTorchCallback(torchCb) } catch (e: Throwable) { }
         try { ctx.getSystemService(android.media.AudioManager::class.java).unregisterAudioDeviceCallback(devCb) } catch (e: Throwable) { }
         try { ctx.unregisterReceiver(ringRx) } catch (e: Throwable) { }
         try { wm.removeViewImmediate(this) } catch (e: Exception) { }
@@ -122,6 +120,8 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         push()
     }
 
+    private var screen = true
+    fun setScreen(on: Boolean) { if (on != screen) { screen = on; if (on) push() else js("AURA.outside()") } }
     fun setLocked(l: Boolean) { if (l != locked) { locked = l; push() } }
     fun setEnv(shade: Boolean, full: Boolean) { if (shade != envShade || full != envFull) { envShade = shade; envFull = full; push() } }
 
@@ -187,19 +187,6 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         }
     }
 
-    // ---------- kamera eller mikrofon används ----------
-    private val camBusy = HashSet<String>()
-    private val camCb = object : CameraManager.AvailabilityCallback() {
-        override fun onCameraUnavailable(id: String) { camBusy += id; syncCam() }
-        override fun onCameraAvailable(id: String) { camBusy -= id; syncCam() }
-    }
-    private fun syncCam() { val v = camBusy.isNotEmpty(); if (v != Hub.camInUse) { Hub.camInUse = v; schedulePush() } }
-    private val micCb = object : android.media.AudioManager.AudioRecordingCallback() {
-        override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>?) {
-            val v = !configs.isNullOrEmpty(); if (v != Hub.micInUse) { Hub.micInUse = v; schedulePush() }
-        }
-    }
-
     // ---------- korta besked: ljudläge och hörlurar ----------
     private var devReady = false
     private var lastRinger = -1
@@ -208,7 +195,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             val m = ctx.getSystemService(android.media.AudioManager::class.java).ringerMode
             if (m == lastRinger) return
             val first = lastRinger == -1; lastRinger = m
-            if (first) return
+            if (first || !Hub.cfg.sound) return
             when (m) {
                 android.media.AudioManager.RINGER_MODE_SILENT -> Hub.toast("Ljudlöst", "Inga ljud eller vibrationer", "mute")
                 android.media.AudioManager.RINGER_MODE_VIBRATE -> Hub.toast("Vibration", "Ringsignalen är avstängd", "vib")
@@ -218,12 +205,12 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     }
     private val devCb = object : android.media.AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) {
-            if (!devReady) return
+            if (!devReady || !Hub.cfg.sound) return
             val d = added?.firstOrNull { it.isSink && (it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET) } ?: return
             Hub.toast(d.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Hörlurar", "Anslutna", "buds")
         }
         override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) {
-            if (!devReady) return
+            if (!devReady || !Hub.cfg.sound) return
             val d = removed?.firstOrNull { it.isSink && (it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET) } ?: return
             Hub.toast(d.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Hörlurar", "Frånkopplade", "buds")
         }
@@ -259,39 +246,47 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
     private fun js(code: String) { if (ready) handler.post { try { web.evaluateJavascript(code, null) } catch (e: Throwable) { } } }
 
     private var artKey: String? = null
-    private var artData = ""
     private val iconData = HashMap<String, String>()
 
-    /** Alla appar som kan vara hemskärm (One UI Home och egna launchers). */
-    private var homes: Set<String> = emptySet(); private var homesAt = 0L
-    private fun homePkgs(): Set<String> {
-        if (homes.isEmpty() || SystemClock.uptimeMillis() - homesAt > 60_000) {
-            homesAt = SystemClock.uptimeMillis()
-            homes = try {
-                ctx.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0)
-                    .map { it.activityInfo.packageName }.filter { it != "com.android.settings" && it != "android" }.toSet()
-            } catch (e: Throwable) { emptySet() }
+    private val quietCache = HashMap<String, Boolean>()
+    /** Tyst läge: appar du valt, och automatiskt i spel, kamera och video. */
+    private fun quiet(): Boolean {
+        val p = Hub.fgPkg
+        if (p.isEmpty() || locked) return false
+        if (p in Hub.cfg.quiet) return true
+        if (!Hub.cfg.quietAuto) return false
+        return quietCache.getOrPut(p) {
+            p == "com.sec.android.app.camera" || p == "com.google.android.GoogleCamera" || try {
+                val c = ctx.packageManager.getApplicationInfo(p, 0).category
+                c == android.content.pm.ApplicationInfo.CATEGORY_GAME || c == android.content.pm.ApplicationInfo.CATEGORY_VIDEO
+            } catch (e: Throwable) { false }
         }
-        return homes
     }
-    /** Hjulet på låsskärmen och hemskärmen (där inget annat finns att läsa), smal remsa inne i appar. */
-    private fun big() = locked || Hub.fgPkg.isEmpty() || Hub.fgPkg in homePkgs()
 
     private fun hidden(): Boolean {
         val m = wm.currentWindowMetrics.bounds
         if (m.width() > m.height()) return true
         if (locked && !Hub.cfg.lock) return true
         if (Hub.cfg.autoHide && (envShade || envFull)) return true
-        return false
+        return quiet()
     }
 
+    /** Har du valt att dölja innehåll på låsskärmen gör dappri likadant. */
+    private fun secret(): Boolean = locked && try {
+        val r = ctx.contentResolver
+        android.provider.Settings.Secure.getInt(r, "lock_screen_allow_private_notifications", 1) == 0 ||
+            android.provider.Settings.Secure.getInt(r, "lock_screen_show_notifications", 1) == 0
+    } catch (e: Throwable) { false }
+
     fun push() {
-        if (!ready || !attached) return
+        if (!ready || !attached || !screen) return // släckt skärm: inget att rita
         try {
             val hide = hidden()
             if (hide) setTouch(emptyList())
             val o = JSONObject()
-            o.put("locked", big()); o.put("lock", locked); o.put("fg", Hub.fgPkg); o.put("hide", hide)
+            val sec = secret()
+            o.put("light", Hub.cfg.light(ctx)); o.put("lock", locked)
+            o.put("cfg", JSONObject().put("bounce", Hub.cfg.bounce).put("fluid", Hub.cfg.fluid).put("edge", Hub.cfg.edge).put("chip", Hub.cfg.chip)); o.put("fg", Hub.fgPkg); o.put("hide", hide)
             // kamerahålet och statusraden, i sidans punkter
             val wmx = wm.currentWindowMetrics
             val cut = wmx.windowInsets.displayCutout?.boundingRects?.minByOrNull { it.top }
@@ -302,21 +297,28 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                 cam.put("r", (minOf(cut.width(), cut.height()) / 2f / d).coerceAtMost(9f))
             } else { cam.put("x", wmx.bounds.width() / 2f / d); cam.put("y", 14); cam.put("r", 6) }
             o.put("cam", cam); o.put("sb", sb / d)
+            o.put("nb", wmx.windowInsets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom / d)
+            o.put("ime", Hub.imeTop.toDouble()); if (Hub.freeRight > 0f) o.put("free", Hub.freeRight.toDouble())
 
             Hub.currentMedia()?.let { m ->
                 val mo = JSONObject()
                 mo.put("title", m.title); mo.put("artist", m.artist); mo.put("playing", m.playing)
                 mo.put("pos", m.position()); mo.put("sent", System.currentTimeMillis()); mo.put("dur", m.durationMs)
                 val k = "${m.title}|${m.artist}|${m.art?.width}"
-                if (k != artKey) { artKey = k; artData = m.art?.let { dataUrl(it, 160) } ?: "" }
-                mo.put("art", artData)
+                if (k != artKey) { artKey = k; mo.put("art", m.art?.let { dataUrl(it, 480, true) } ?: "") } else mo.put("art", "=")
                 o.put("media", mo)
             }
             val lives = JSONArray()
             for (l in Hub.currentLives()) {
                 if (l.key == Updater.KEY) continue
                 val lo = JSONObject()
-                lo.put("key", l.key); lo.put("label", l.label); lo.put("title", l.title); lo.put("text", l.text)
+                lo.put("key", l.key); lo.put("label", l.label)
+                val hide1 = sec && l.pkg !in ActivityListener.CLOCKS && l.label != "Laddar" && l.label != "Skärminspelning"
+                lo.put("title", if (hide1) l.label else l.title); lo.put("text", if (hide1) "" else l.text)
+                if (!hide1) {
+                    l.crit?.let { lo.put("crit", it) }
+                    if (l.metrics.isNotEmpty()) lo.put("metrics", JSONArray(l.metrics.map { m -> JSONObject().put("l", m.label).put("v", m.value).put("down", m.down).also { j -> m.zero?.let { z -> j.put("zero", z) } } }))
+                }
                 lo.put("app", if (l.pkg == ctx.packageName) "" else appName(l.pkg)); lo.put("open", l.intent != null || l.pkg != ctx.packageName); lo.put("when", l.whenMs); lo.put("first", l.firstSeen)
                 lo.put("chrono", l.chrono); l.tstr?.let { lo.put("tstr", it) }; lo.put("down", l.countDown); lo.put("prog", l.progress); lo.put("max", l.progressMax)
                 lo.put("accent", l.accent and 0xFFFFFF)
@@ -326,10 +328,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             }
             o.put("lives", lives)
             o.put("lamp", JSONObject().put("on", torchOn).put("lvl", torchLvl))
-            o.put("priv", JSONObject().put("cam", Hub.cfg.priv && Hub.camInUse && !torchOn).put("mic", Hub.cfg.priv && Hub.micInUse))
-            if (Hub.flashing()) o.put("flash", JSONObject().put("color", Hub.flashColor and 0xFFFFFF).put("frac", Hub.flashFrac)
-                .put("ms", Hub.flashUntil - SystemClock.uptimeMillis()).put("at", Hub.flashUntil))
-            if (Hub.toastLive()) o.put("toast", JSONObject().put("key", Hub.toastKey).put("title", Hub.toastTitle).put("sub", Hub.toastSub).put("icon", Hub.toastIcon)
+            if (Hub.toastLive()) o.put("toast", JSONObject().put("key", Hub.toastKey).put("title", if (sec && Hub.toastSecret) "Betalning klar" else Hub.toastTitle).put("sub", if (sec && Hub.toastSecret) "" else Hub.toastSub).put("icon", Hub.toastIcon)
                 .put("img", Hub.toastImg).put("tap", Hub.toastUri != null).put("ms", Hub.toastMs - (SystemClock.uptimeMillis() - Hub.toastAt)))
             val s = JSONObject.quote(o.toString())
             web.evaluateJavascript("AURA.set($s)", null)
@@ -354,13 +353,13 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         }
     }
 
-    private fun dataUrl(b: Bitmap, max: Int): String = try {
+    private fun dataUrl(b: Bitmap, max: Int, jpg: Boolean = false): String = try {
         val src = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
         val s = maxOf(src.width, src.height).toFloat() / max
         val sc = if (s > 1f) Bitmap.createScaledBitmap(src, (src.width / s).toInt().coerceAtLeast(1), (src.height / s).toInt().coerceAtLeast(1), true) else src
         val out = ByteArrayOutputStream()
-        sc.compress(Bitmap.CompressFormat.PNG, 90, out)
-        "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        sc.compress(if (jpg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 86, out)
+        (if (jpg) "data:image/jpeg;base64," else "data:image/png;base64,") + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     } catch (e: Throwable) { "" }
 
     // ---------- från sidan ----------
@@ -376,10 +375,10 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
         } catch (e: Exception) { Hub.err("intent", e) }
     }
 
-    private fun haptic() { if (Hub.cfg.haptic) performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) }
+    private fun haptic() { if (Hub.cfg.haptic) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
 
     inner class BridgeImpl {
-        @JavascriptInterface fun ready() { handler.post { ready = true; push() } }
+        @JavascriptInterface fun ready() { handler.post { ready = true; artKey = null; push() } }
 
         @JavascriptInterface fun hit(json: String) {
             handler.post {
@@ -402,6 +401,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                 val m = Hub.currentMedia()
                 val tc = m?.controller?.transportControls
                 when (cmd) {
+                    "shade" -> (ctx as? android.accessibilityservice.AccessibilityService)?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
                     "play" -> if (tc == null) Hub.toggleDemoPlay() else tc.play()
                     "pause" -> if (tc == null) Hub.toggleDemoPlay() else tc.pause()
                     "next" -> tc?.skipToNext()

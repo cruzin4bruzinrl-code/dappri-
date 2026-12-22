@@ -20,9 +20,14 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
   linear-gradient(0deg,rgba(150,225,255,.9),rgba(150,225,255,0) 4px)}
 #card.flare #lit{animation:flare 2.6s cubic-bezier(.3,.6,.3,1)}
 @keyframes flare{0%{opacity:0;transform:translateY(30%)}15%{opacity:1;transform:none}50%{opacity:.85}100%{opacity:var(--lit,0)}}
-#halo{position:fixed;z-index:4;left:0;top:0;pointer-events:none;opacity:0;box-shadow:0 10px 34px 6px rgba(40,120,255,.6),0 18px 46px rgba(70,190,255,.35);
-  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out),opacity .9s ease-out}
-#halo.flare{animation:hflare 2.6s cubic-bezier(.3,.6,.3,1)}@keyframes hflare{0%{opacity:0}15%{opacity:1}50%{opacity:.8}100%{opacity:var(--lit,0)}}
+/* skenet runt kortet (::after) och den mjuka kanten medan ytan öppnas (::before) */
+#halo{position:fixed;z-index:4;left:0;top:0;pointer-events:none;
+  transition:left .46s var(--spr),top .46s var(--spr),width .46s var(--spr),height .46s var(--spr),border-radius .4s var(--out)}
+#halo::before,#halo::after{content:"";position:absolute;inset:0;border-radius:inherit;opacity:0}
+#halo::before{inset:-3px;background:#191a1f;filter:blur(9px)}
+#halo::after{opacity:var(--lit,0);transition:opacity .9s ease-out;box-shadow:0 10px 34px 6px rgba(40,120,255,.6),0 18px 46px rgba(70,190,255,.35)}
+#halo.flare::after{animation:hflare 2.6s cubic-bezier(.3,.6,.3,1)}@keyframes hflare{0%{opacity:0}15%{opacity:1}50%{opacity:.8}100%{opacity:var(--lit,0)}}
+#halo.soft::before{animation:soft .62s ease-out}@keyframes soft{0%,30%{opacity:1}100%{opacity:0}}
 #card>.L{z-index:1}
 .L{position:absolute;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .22s}
 #card[data-m=strip] #strip,#card[data-m=slim] #slim,#card[data-m=exp] #exp,#card[data-m=toast] #tst,#card[data-m=dial] #dial{opacity:1;pointer-events:auto;transition:opacity .3s .08s}
@@ -53,7 +58,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0}
 #slim .ic,#slim img.ic{width:12px;height:12px}#slim img.ai{width:15px;height:15px;border-radius:50%}
 .eq{display:inline-flex;gap:2.5px;align-items:center;height:12px}.eq i{width:3px;height:3px;border-radius:50%;background:#a8c7fa;animation:eq 1s ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.8s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.4s}
 .eq.off i{animation:none;opacity:.5}@keyframes eq{0%,100%{transform:translateY(2px)}50%{transform:translateY(-2px)}}
-body.hid *{animation-play-state:paused!important}
+body.hid *,body.hid #halo::before,body.hid #halo::after{animation-play-state:paused!important}
 /* utfällt */
 #exp{padding:16px 18px 16px}
 .row{display:flex;align-items:center;gap:10px}
@@ -219,7 +224,8 @@ function apply(s) {
   if (s.toast && s.toast.key !== lastToastKey) { lastToastKey = s.toast.key; showToast(s.toast); }
   else if (!s.toast && toast && toast.src) { /* Android har redan släppt beskedet */ }
   layout();
-  if (added.length && G && shown && !s.hide) arrive(added[added.length - 1]);
+  if (was.media && s.media && was.media.title !== s.media.title && G && !toast) requestAnimationFrame(waveArt);
+  if (added.length && G && shown && !s.hide) arrive();
 }
 
 // ================= GEOMETRI =================
@@ -257,7 +263,7 @@ function layout() {
     setTimeout(() => { if (!shown) card.style.opacity = 0; }, 300);
   }
   G = N; document.body.classList.toggle('hid', !N); setLit();
-  if (!N) [card, halo].forEach(e => e.classList.remove('flare')); // gömt: inget sken får frysa kvar runt kameran
+  if (!N) { [card, halo].forEach(e => e.classList.remove('flare', 'soft')); for (let i = EF.length; i--;) if (!EF[i].out) EF.splice(i, 1); } // gömt: inget sken får frysa kvar runt kameran
   wheelPlace(true);
   const wash = $('#wash'); wash.style.opacity = N && N.m === 'exp' && it && it.type === 'lampa' ? (.3 + S.lamp.lvl * .12).toFixed(2) : 0;
   privDots(); upd(); reportHit(); dirty = true; wake();
@@ -369,7 +375,7 @@ function wheelDraw() {
 let dragging = null, seeking = false, clickBlock = 0, idleT = 0;
 const tick = () => B.act('tick', '', 0);
 function poke() { clearTimeout(idleT); if (expanded) idleT = setTimeout(() => setExp(false), 8000); }
-function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) { shimmer(); flare(); } }
+function setExp(v) { if (!primary || toast) v = false; if (v === expanded) return; expanded = v; if (v) dial = null; layout(); poke(); if (v) { bloom(G); flare(); } }
 function go(id, dir) {
   if (!id || id === primary) return; primary = id; mini = false; tick();
   layout();
@@ -423,16 +429,16 @@ card.addEventListener('click', e => {
   const b = e.target.closest('[data-c]'); if (!b) return; poke(); cmd(b.dataset.c, b);
 });
 document.addEventListener('pointerdown', e => {
-  if (!G && mini && Math.hypot(e.clientX - CAM.x, e.clientY - CAM.y) < 30) { mini = false; tick(); layout(); if (G) emerge(G); return; }
+  if (!G && mini && Math.hypot(e.clientX - CAM.x, e.clientY - CAM.y) < 30) { mini = false; tick(); layout(); return; }
   if (expanded && !e.target.closest('#card')) setExp(false);
 });
 function cmd(c, el) {
   if (c.startsWith('t') && c.length === 2 && toast) { B.act('toast', '', +c[1]); hideToast(); return; }
   const it = P(); if (!it) return;
-  if (c === 'mm') { B.act(S.media && S.media.playing ? 'pause' : 'play', '', 0); burst(el, gem); }
-  if (c === 'mn' || c === 'mp') { B.act(c === 'mn' ? 'next' : 'prev', '', 0); burst(el, gem); }
+  if (c === 'mm') { B.act(S.media && S.media.playing ? 'pause' : 'play', '', 0); burst(el); }
+  if (c === 'mn' || c === 'mp') { B.act(c === 'mn' ? 'next' : 'prev', '', 0); burst(el); }
   if (c === 'lo') { B.lamp(0); lampOffFx(); }
-  if (c[0] === 'a' && it.type === 'live') { B.act('action', it.l.key, +c.slice(1)); burst(el, () => colOf(it)); }
+  if (c[0] === 'a' && it.type === 'live') { B.act('action', it.l.key, +c.slice(1)); burst(el); }
   if (c === 'open') { B.act('open', it.type === 'live' ? it.l.key : 'media', 0); setExp(false); }
 }
 function setLvl(n) { n = clamp(Math.round(n), 1, 5); if (!S.lamp || n === S.lamp.lvl) return; S.lamp.lvl = n; B.lamp(n); upd(); const w = $('#wash'); if (G && G.m === 'exp') w.style.opacity = (.3 + n * .12).toFixed(2); }
@@ -500,23 +506,88 @@ function drawDial() {
 function showToast(t) {
   clearTimeout(toastT); toast = t; expanded = false; dial = null;
   tstEl.innerHTML = `${(() => { const ti = TI[t.icon] || TI.bell; return `<div class="ci">${ti[0]}</div>`; })()}<div class="cm"><b>${esc(t.title)}</b><span>${esc(t.sub)}</span></div>${t.tap && t.img ? '<button class="qb t" data-c="t1">Dela</button>' : ''}${t.img ? `<div class="th" style="background-image:url(${t.img})"></div>` : ''}`;
-  layout(); if (G) { emerge(G); flare(); }
+  const fresh = !shown; layout(); if (G) { if (!fresh) emerge(G); flare(); if (t.img) setTimeout(() => wave(tstEl.querySelector('.th')), 480); }
   toastT = setTimeout(hideToast, clamp(t.ms || 2600, 1200, 6000));
 }
 function hideToast() { if (!toast) return; clearTimeout(toastT); toast = null; layout(); }
 
-// ================= PARTIKLAR MED UPPGIFT =================
-// bara när något händer: en sak kommer, byts, försvinner eller ett besked dyker upp
-const PS = []; let dirty = true, running = false, flashEnd = 0;
-function spark(o) { PS.push(Object.assign({ k: 0, d: .7, s: 1.5, vx: 0, vy: 0, c: gem(rnd()), star: rnd() < .3 }, o)); wake(); }
-function emerge(R) { for (let i = 0; i < 26; i++) { const tx = R.x + 16 + rnd() * (R.w - 32), ty = R.y + (rnd() < .5 ? 2 : R.h - 2); spark({ x: CAM.x, y: CAM.y, tx, ty, seek: 1, d: .5 + rnd() * .2, delay: i * .006, arc: (rnd() - .5) * 30 }); } }
-function arrive(it) { if (!G) return; flare(); const c = colOf(it); for (let i = 0; i < 18; i++) spark({ x: CAM.x, y: CAM.y, tx: G.x + G.w / 2 + (rnd() - .5) * G.w * .6, ty: G.y + G.h / 2 + (rnd() - .5) * G.h * .5, seek: 1, d: .55, delay: i * .01, c: it.type === 'musik' ? gem(rnd()) : c, arc: (rnd() - .5) * 26 }); }
-function suck(R) { for (let i = 0; i < 20; i++) spark({ x: R.x + rnd() * R.w, y: R.y + rnd() * R.h, tx: CAM.x, ty: CAM.y, seek: 1, d: .42 + rnd() * .15 }); }
-function snapFx(dir) { if (!G) return; const it = P(), c = it ? colOf(it) : null, x = dir > 0 ? G.x + G.w - 14 : G.x + 14; for (let i = 0; i < 12; i++) spark({ x, y: G.y + 10 + rnd() * (G.h - 20), vx: -dir * (1 + rnd() * 2), vy: (rnd() - .5) * 1.2, d: .45, c: it && it.type === 'musik' ? gem(rnd()) : c }); }
-function burst(el, cf) { if (!el) return; const r = el.getBoundingClientRect(); for (let i = 0; i < 14; i++) { const a = rnd() * 6.283; spark({ x: r.left + r.width / 2, y: r.top + r.height / 2, vx: Math.cos(a) * 1.8, vy: Math.sin(a) * 1.8, d: .45, c: (cf || gem)(rnd()) }); } }
-function lampOffFx() { for (let i = 0; i < 30; i++) { const a = rnd() * 6.283, R = 30 + rnd() * 60; spark({ x: CAM.x + Math.cos(a) * R, y: CAM.y + 30 + Math.sin(a) * R * .6, tx: CAM.x, ty: CAM.y, seek: 1, d: .5, c: [255, 215, 150] }); } }
-function shimmer() { if (!G) return; const y = G.y + G.h; for (let i = 0; i < 16; i++) spark({ x: G.x + 20 + rnd() * (G.w - 40), y: y - 1, vx: (rnd() - .5) * .6, vy: .3 + rnd() * .5, d: .6, s: 1.2 }); }
-const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+// ================= LJUSRASTER =================
+// Ett fast rutnät av små prickar. Inget flyger: en ljusvåg passerar och varje prick tänds och slocknar på sin plats.
+// Bara när något händer: en sak kommer, byts, försvinner eller ett besked dyker upp.
+const EF = []; let dirty = true, running = false, flashEnd = 0;
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fr = x => x - Math.floor(x), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, bell = (x, w) => Math.exp(-x * x / (w * w));
+const h21 = (x, y) => { x = fr(x * 123.34); y = fr(y * 456.21); const k = x * (x + 45.32) + y * (y + 45.32); return fr((x + k) * (y + k)); };
+const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = h21(i, j), b = h21(i + 1, j), c = h21(i, j + 1), d = h21(i + 1, j + 1); return a + (b - a) * u + (c + (d - c) * u - a - (b - a) * u) * v; };
+const COLD = ['158,191,255', '206,202,255'], WARM = ['255,206,140', '255,228,184'], WHITE = ['255,250,244', '255,255,255'];
+// alla prickar i en ruta: böjda rader, 45 graders förskjutning
+function grid(x0, y0, x1, y1, p, keep) {
+  const o = [], h = p / Math.SQRT2; let odd = Math.floor(y0 / h) & 1;
+  for (let y = Math.floor(y0 / h) * h; y <= y1; y += h, odd ^= 1) for (let x = Math.floor(x0 / (2 * h)) * 2 * h + (odd ? h : 0); x <= x1; x += 2 * h) {
+    const X = x - 9 * (vn(x / 85, y / 85) - .5), Y = y - 9 * (vn(x / 85 + 31, y / 85 + 31) - .5), q = { x: X, y: Y, n: vn(X / 38, Y / 38), c: vn(X / 60 + 9, Y / 60) > .5 ? 1 : 0, w: 1 };
+    if (keep(q)) o.push(q);
+  }
+  return o;
+}
+const sdf = (q, R) => { const r = Math.min(R.r, R.h / 2), a = Math.abs(q.x - R.x - R.w / 2) - R.w / 2 + r, b = Math.abs(q.y - R.y - R.h / 2) - R.h / 2 + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
+const camD = q => Math.hypot(q.x - CAM.x, q.y - CAM.y);
+// Samsungs statusrad hålls fri, utom precis runt kameran
+const free = q => Math.max(ss(SB - 4, SB + 10, q.y), 1 - ss(16, 28, camD(q)));
+function ef(o) { if (CALM || S.hide || !o.p.length) return; EF.push(Object.assign({ t: 0, col: COLD, a: .9 }, o)); if (EF.length > 4) EF.shift(); wake(); }
+// kanten blommar: ljuset går ut från kameran och tänder rastret runt ytan
+function bloom(R, pw = 1.25) {
+  if (!R) return; const slim = R.m === 'slim', M = slim ? 8 : 84;
+  const p = grid(R.x - M, R.y - M, R.x + R.w + M, R.y + R.h + M, 6.6, q => { const d = sdf(q, R); q.w = (d > 0 ? Math.exp(-d / (slim ? 5 : 34)) : .75 * Math.exp(d / (slim ? 5 : 11))) * (.55 + .9 * q.n) * (slim ? 1 : free(q)) * pw; q.d = camD(q) / 1100; return q.w > .05; });
+  ef({ p, d: 1.15, e: (q, t) => { const x = t - q.d; return x <= 0 ? 0 : q.w * ss(0, .09, x) * (1 - ss(.34, .8, x)); } });
+}
+const emerge = R => { bloom(R); soft(); };
+function arrive() { if (!G) return; flare(); if (performance.now() - bloomAt > 250) bloom(G); }
+// tillbaka: samma väg baklänges, in i kameran
+function suck(R) {
+  if (!R) return; let mx = 0; const slim = R.m === 'slim', x0 = Math.min(R.x, CAM.x - 24), x1 = Math.max(R.x + R.w, CAM.x + 24), y0 = Math.min(R.y, CAM.y - 24);
+  const p = grid(x0 - 20, y0, x1 + 20, R.y + R.h + 20, 6.6, q => { const d = sdf(q, R); q.d = camD(q); q.w = Math.max(d > 0 ? Math.exp(-d / 12) : .8, q.d < 26 ? .8 : 0) * (.6 + .7 * q.n) * (slim ? (d < 6 ? 1 : 0) : free(q)); if (q.w > .06) { mx = Math.max(mx, q.d); return true; } return false; });
+  ef({ p, d: .36, out: 1, e: (q, t) => { const k = t / .36; return 1.3 * q.w * bell(q.d - (mx - 10) * (1 - k), 52) * ss(0, .1, k) * (1 - ss(.85, 1, k)); } });
+}
+// byte i hjulet: vågen följer svepet längs kanterna
+function snapFx(dir) {
+  if (!G) return; const R = G, p = grid(R.x - 30, R.y - 30, R.x + R.w + 30, R.y + R.h + 30, 6.6, q => { const d = sdf(q, R); q.w = (d > 0 ? Math.exp(-d / 16) : .7 * Math.exp(d / 9)) * (.6 + .8 * q.n) * free(q); q.d = (q.x - R.x) / R.w + .16 * (q.n - .5); return q.w > .06; });
+  ef({ p, d: .5, e: (q, t) => { const k = t / .5, f = dir > 0 ? 1.25 - 1.5 * k : -.25 + 1.5 * k; return 1.25 * q.w * bell(q.d - f, .22); } });
+}
+// tryck: en ring rakt ut från knappen
+function burst(el, warm) {
+  if (!el) return; const b = el.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, r0 = Math.min(b.width, b.height) / 2, m = r0 + 34;
+  const p = grid(cx - m, cy - m, cx + m, cy + m, 5.6, q => { q.d = Math.hypot(q.x - cx, q.y - cy); q.w = (1 - ss(r0 + 8, m, q.d)) * (.7 + .5 * q.n); return q.d > r0 - 3 && q.w > .04 && (!G || sdf(q, G) < 0); });
+  ef({ p, d: .5, col: warm ? WARM : COLD, a: .75, e: (q, t) => q.w * bell(q.d - r0 - 34 * (1 - Math.pow(1 - t / .5, 2)), 11) * (1 - ss(.3, .5, t)) * 1.3 });
+}
+// lampan släcks: varmt ljus dras in i kameran
+function lampOffFx() {
+  const p = grid(CAM.x - 120, CAM.y - 20, CAM.x + 120, CAM.y + 120, 6.6, q => { q.d = camD(q); q.w = (1 - ss(60, 118, q.d)) * (.6 + .7 * q.n) * free(q); return q.w > .05; });
+  ef({ p, d: .6, out: 1, col: WARM, e: (q, t) => q.w * 1.2 * bell(q.d - 130 * (1 - t / .56), 30) * ss(0, .08, t) });
+}
+// ny bild (låtbyte, skärmbild): ljusvågen går över bilden från över- och underkant mot mitten
+function wave(el) {
+  if (!el || !el.isConnected || S.hide) return; const b = el.getBoundingClientRect(); if (b.width < 20) return;
+  const R = { x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(getComputedStyle(el).borderRadius) || 8 };
+  const p = grid(R.x, R.y, R.x + R.w, R.y + R.h, 4.6, q => { const u = (q.x - R.x) / R.w * 2 - 1, v = (q.y - R.y) / R.h * 2 - 1; q.d = Math.abs(v + .3 * u + .5 * (q.n - .5)); return sdf(q, R) < -1; });
+  ef({ p, d: 1.1, col: WHITE, R, s: .8, a: .85, f: t => 1.5 - 1.75 * t / 1.1, e(q, t) { return bell(q.d - this.f(t), .4) * ss(0, .16, t) * (1 - ss(.9, 1.1, t)) * (.7 + .5 * q.n); } });
+}
+const waveArt = () => { const m = G && G.m; wave(m === 'exp' ? expEl.querySelector('.row .art') : m === 'strip' ? row.children[idxOf(primary)]?.querySelector('.art') : null); };
+let bloomAt = -1e4;
+function soft() { bloomAt = performance.now(); if (CALM) return; halo.classList.remove('soft'); void halo.offsetWidth; halo.classList.add('soft'); }
+function drawEf(dt) {
+  for (let i = EF.length - 1; i >= 0; i--) {
+    const E = EF[i]; E.t += dt; if (E.t >= E.d) { EF.splice(i, 1); continue; }
+    if (E.R) { // ljuset bakom prickarna
+      const R = E.R, f = E.f(E.t), en = ss(0, .16, E.t) * (1 - ss(.9, 1.1, E.t)), l = g.createLinearGradient(R.x + R.w * .35, R.y, R.x + R.w * .65, R.y + R.h);
+      for (let k = 0; k <= 10; k++) l.addColorStop(k / 10, `rgba(255,248,240,${(.7 * en * bell(Math.abs(k / 5 - 1) - f, .24)).toFixed(3)})`);
+      g.fillStyle = l; g.beginPath(); g.roundRect(R.x, R.y, R.w, R.h, R.r); g.fill();
+    }
+    // sex ljusstyrkor och två färger: några få fyllningar i stället för tusentals
+    const bk = Array.from({ length: 12 }, () => []);
+    for (const q of E.p) { const e = E.e(q, E.t); if (e < .05) continue; const n = Math.min(1, e); bk[q.c * 6 + Math.min(5, n * 6 | 0)].push(q.x, q.y, (.4 + .72 * n) * (E.s || 1)); }
+    bk.forEach((b, k) => { if (!b.length) return; g.fillStyle = `rgba(${E.col[k / 6 | 0]},${(E.a * ss(0, 4.5, k % 6 + .7)).toFixed(3)})`; g.beginPath(); for (let n = 0; n < b.length; n += 3) { g.moveTo(b[n] + b[n + 2], b[n + 1]); g.arc(b[n], b[n + 1], b[n + 2], 0, 6.283); } g.fill(); });
+  }
+}
 function wake() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
 let last = performance.now(), wasFlash = false;
 function frame(now) {
@@ -526,21 +597,15 @@ function frame(now) {
   if (!dragging || dragging.axis !== 'x') { const k = 230, z = 2 * .82 * Math.sqrt(k); wheel.vel += (-(wheel.v - wheel.t) * k - wheel.vel * z) * dt; wheel.v += wheel.vel * dt; moving = Math.abs(wheel.vel) > .002 || Math.abs(wheel.v - wheel.t) > .001; if (!moving) wheel.v = wheel.t; }
   wheelDraw();
   const flashing = S.flash && now < flashEnd, clearFlash = wasFlash && !flashing; wasFlash = flashing;
-  if (PS.length || dirty || flashing || clearFlash) {
+  if (EF.length || dirty || flashing || clearFlash) {
     g.clearRect(0, 0, W, H); dirty = false;
     if (!S.hide) {
       if (flashing) { const c = hexRgb(S.flash.color), a = .55 + .45 * Math.sin(now / 160); for (let i = 0; i < 48; i++) { const u = i / 48, on = u < (S.flash.frac ?? 1), an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(on ? c : [255, 255, 255], on ? a : .12); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, on ? 1.7 : 1, 0, 6.283); g.fill(); } }
       else if (mini && items.length && !G) { const n = items.length; for (let i = 0; i < 54; i++) { const u = i / 54, k = Math.floor(u * n), lu = u * n - k; if (lu > .84) continue; const it = items[k], an = -Math.PI / 2 + u * 6.283; g.fillStyle = rgba(it.type === 'musik' ? gem(lu) : colOf(it), .9); g.beginPath(); g.arc(CAM.x + Math.cos(an) * 20, CAM.y + Math.sin(an) * 20, 1.6, 0, 6.283); g.fill(); } }
     }
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = PS.length - 1; i >= 0; i--) { const s = PS[i]; if (s.delay > 0) { s.delay -= dt; continue; } s.k += dt / s.d; if (s.k >= 1) { PS[i] = PS[PS.length - 1]; PS.pop(); continue; }
-      let x, y; if (s.seek) { const e = ease(s.k), m = Math.sin(s.k * Math.PI) * (s.arc || 0); x = s.x + (s.tx - s.x) * e + m; y = s.y + (s.ty - s.y) * e; } else { s.x += s.vx * dt * 60; s.y += s.vy * dt * 60; s.vx *= .95; s.vy *= .95; x = s.x; y = s.y; }
-      g.globalAlpha = (s.k < .2 ? s.k / .2 : 1 - (s.k - .2) / .8) * .95; g.fillStyle = rgba(s.c, 1);
-      if (s.star) { const z = s.s * 2.2; g.beginPath(); g.moveTo(x, y - z); g.quadraticCurveTo(x, y, x + z, y); g.quadraticCurveTo(x, y, x, y + z); g.quadraticCurveTo(x, y, x - z, y); g.quadraticCurveTo(x, y, x, y - z); g.fill(); }
-      else g.fillRect(x - s.s, y - s.s, s.s * 2, s.s * 2); }
-    g.restore(); if (PS.length > 300) PS.length = 300;
+    if (S.hide) EF.length = 0; else drawEf(dt);
   }
-  if (moving || PS.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
+  if (moving || EF.length || flashing || (dragging && dragging.axis === 'x') || dirty) requestAnimationFrame(frame); else running = false;
 }
 const _apply = apply;
 apply = function (s) { const f = s.flash && (!S.flash || S.flash.at !== s.flash.at); _apply(s); if (f) { flashEnd = performance.now() + s.flash.ms; wake(); } };

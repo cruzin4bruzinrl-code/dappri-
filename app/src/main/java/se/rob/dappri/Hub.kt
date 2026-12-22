@@ -124,7 +124,8 @@ class Cfg {
     var bounce = 50; var fluid = 50
     /** dark, light eller auto (följer telefonen) */
     var theme = "dark"
-    var edge = "right"; var chip = true
+    /** top = under kameran, bottom = nere vid tummen */
+    var place = "top"
     var haptic = true; var lock = true; var autoHide = true
     var music = true; var timer = true; var nav = true; var meet = true; var pay = true; var rec = true
     /** Sådant som One UI redan visar själv: av från början så att inget visas dubbelt. */
@@ -134,7 +135,7 @@ class Cfg {
     fun load(p: android.content.SharedPreferences) {
         bounce = p.getInt("bounce", 50); fluid = p.getInt("fluid", 50)
         theme = p.getString("theme2", "dark") ?: "dark"
-        edge = p.getString("edge", "right") ?: "right"; chip = p.getBoolean("chip", true)
+        place = p.getString("place", "top") ?: "top"
         haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", true); autoHide = p.getBoolean("c_autohide", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); nav = p.getBoolean("c_nav", true)
         meet = p.getBoolean("c_meet", true); pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)

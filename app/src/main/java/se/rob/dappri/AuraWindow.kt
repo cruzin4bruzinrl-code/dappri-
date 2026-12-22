@@ -62,7 +62,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
 
     init {
         web.setBackgroundColor(Color.TRANSPARENT)
-        web.settings.javaScriptEnabled = true
+        web.settings.javaScriptEnabled = true; settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
         web.settings.domStorageEnabled = true
         web.isVerticalScrollBarEnabled = false; web.isHorizontalScrollBarEnabled = false
@@ -286,7 +286,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
             val o = JSONObject()
             val sec = secret()
             o.put("light", Hub.cfg.light(ctx)); o.put("lock", locked)
-            o.put("cfg", JSONObject().put("bounce", Hub.cfg.bounce).put("fluid", Hub.cfg.fluid).put("edge", Hub.cfg.edge).put("chip", Hub.cfg.chip)); o.put("fg", Hub.fgPkg); o.put("hide", hide)
+            o.put("cfg", JSONObject().put("bounce", Hub.cfg.bounce).put("fluid", Hub.cfg.fluid).put("place", Hub.cfg.place)); o.put("fg", Hub.fgPkg); o.put("hide", hide)
             // kamerahålet och statusraden, i sidans punkter
             val wmx = wm.currentWindowMetrics
             val cut = wmx.windowInsets.displayCutout?.boundingRects?.minByOrNull { it.top }

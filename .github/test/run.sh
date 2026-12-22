@@ -5,6 +5,8 @@ mkdir -p out
 P=se.rob.dappri
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "out/$1.png"; }
 adb logcat -c
+adb logcat > out/logcat_live.txt &
+LC=$!
 adb install -r dappri.apk
 adb shell pm grant $P android.permission.READ_CALENDAR
 adb shell cmd notification allow_listener $P/$P.ActivityListener
@@ -59,3 +61,4 @@ adb logcat -d -b crash > out/crash.txt
 adb logcat -d -s dappri:I > out/fg.txt
 adb logcat -d | grep -iE "dappri|chromium|AndroidRuntime|FATAL|ANR" | tail -400 > out/dappri_logg.txt
 exit 0
+kill $LC 2>/dev/null; true

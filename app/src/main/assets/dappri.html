@@ -15,7 +15,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;transition:
 #liq,#fx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}#liq{z-index:4}#fx{z-index:7}
 /* signalen: bara den lediga ytan till höger om kameran */
 #chip{position:fixed;z-index:5;overflow:hidden;border-radius:13px;pointer-events:none;visibility:hidden;will-change:left,width}
-#chip.v{visibility:visible;pointer-events:auto}#chip.set,#chip.flat{background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+#chip.v{visibility:visible;pointer-events:auto}#chip.flat{background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
 #ci{position:absolute;right:0;top:50%;height:26px;margin-top:-13px;display:flex;align-items:center;gap:5px;padding:0 9px 0 6px;font:600 12.5px/1 GSF;font-variant-numeric:tabular-nums;white-space:nowrap}#ci>*{flex:none}
 #chip .ic{width:15px;height:15px}#chip small{margin-left:3px;font:600 11px/1 GSF;color:var(--dim)}#chip .art{width:17px;height:17px;border-radius:5px}
 /* visas bara de första gångerna */
@@ -287,7 +287,8 @@ void main(){
   float a=smoothstep(.7,-.7,d)*op;
   if(a>0.){
     vec2 e=vec2(1.2,0);vec2 n=normalize(vec2(body(p+e.xy)-body(p-e.xy),body(p+e.yx)-body(p-e.yx))+1e-4);
-    float y=mix(.5,clamp((p.y-C.y)/C.w*.5+.5,0.,1.),smoothstep(14.,34.,C.w));
+    vec4 Z=R[0].w>.5?mix(R[0],C,smoothstep(14.,34.,C.w)):C; // ytan som ljuset räknas från: pillret eller kortet
+    float y=clamp((p.y-Z.y)/Z.w*.5+.5,0.,1.);
     vec3 b=mix(mix(vec3(.118,.122,.141),vec3(.072,.075,.091),y),mix(vec3(1.),vec3(.945,.953,.977),y),th);
     // vätskans nivå: stående (0,1) eller liggande (2,3), blå eller varm
     if(L.w>.01){bool hz=L.z>1.5;float wm=hz?L.z-2.:L.z,s=hz?p.y/30.:p.x/52.;
@@ -300,8 +301,8 @@ void main(){
       float cc=vn(p/38.+vec2(T*.3,-T*.45)+vn(p/60.-T*.2)*1.6);b+=f*pow(1.-abs(cc*2.-1.),7.)*(hz?.05:.10)*mix(1.,.8,th);}
     // ljus som rinner i vätskan
     vec2 q=p/74.;float w1=vn(q+vec2(T*.55,-T*.38)),w2=vn(q*1.35+vec2(-T*.42,T*.5)+w1*1.7);
-    float cau=pow(1.-abs(w2*2.-1.),5.),bot=C.y+C.w;
-    float low=exp(-max(bot-p.y,0.)/(9.+C.w*.42))*smoothstep(C.y-C.w-22.,C.y-C.w+10.,p.y),mid=1.-.5*pow(min(abs(p.x-C.x)/max(C.z,1.),1.),2.);
+    float cau=pow(1.-abs(w2*2.-1.),5.),bot=Z.y+Z.w;
+    float low=exp(-max(bot-p.y,0.)/(5.+min(Z.w*.3,4.)+Z.w*.42))*smoothstep(Z.y-Z.w-22.,Z.y-Z.w+10.,p.y),mid=1.-.5*pow(min(abs(p.x-Z.x)/max(Z.z,1.),1.),2.);
     vec3 add=flow*(vec3(.05,.17,.50)*(.25+w1*.75)+vec3(.14,.46,.95)*cau*.55*(.35+low))+flow*.85*low*mid*(vec3(.13,.40,.92)*(.7+.5*w1)+vec3(.42,.55,.48)*low*low*low);
     float am=clamp(flow*(.10+.24*w1+cau*.34+low*mid*.72),0.,.86);
     b=mix(b+add,mix(b,mix(vec3(.24,.48,1.),vec3(.50,.80,1.),cau),am),th);
@@ -327,7 +328,7 @@ void main(){
 }`;
 const FL = (() => {
   const cv = $('#liq'); let gl = null, u = {}, qual = 1, slow = 12, seen = 0, born = 9, neck = 9, fall = false, dead = true, cMove = false, closing = false, cleared = false, quickOut = false, op = 0, wob = 0, flow = 0, T = 0, tgt = null, px = 0, py = 0, O = { x: 0, y: 0, r: 8 }, bn = .5, fl = .5, light = 0;
-  const sp = { x: [0, 0], y: [0, 0], w: [0, 0], h: [0, 0], r: [0, 0], ax: [0, 0], ay: [0, 0], bx: [0, 0], by: [0, 0], lv: [0, 0] }, WV = []; const cs = [0, 0]; let CP = { on: false, x: 0, w: 0 }, hold = 0, mini = false; let R = [], LQ = { m: 0, f: 0, warm: 0, a: 0 };
+  const sp = { x: [0, 0], y: [0, 0], w: [0, 0], h: [0, 0], r: [0, 0], ax: [0, 0], ay: [0, 0], bx: [0, 0], by: [0, 0], lv: [0, 0] }, WV = []; const cs = [0, 0], cw = [0, 0]; let CP = { on: false, x: 0, w: 0 }, hold = 0, mini = false; let R = [], LQ = { m: 0, f: 0, warm: 0, a: 0 };
   function init() {
     try {
       gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
@@ -349,7 +350,7 @@ const FL = (() => {
     set(c, l) { bn = clamp(c.bounce / 100, 0, 1); fl = clamp(c.fluid / 100, 0, 1); if (light !== (l ? 1 : 0)) { light = l ? 1 : 0; cleared = false; wake(); } },
     size() { const w = Math.round(W * DPR * qual), h = Math.round(H * DPR * qual); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (gl) gl.viewport(0, 0, w, h); },
     // pillret: 1 = ute till höger om kameran, 0 = helt inne i hålet
-    chip(on, x, w) { const ch = CP.on !== on || CP.x !== x || CP.w !== w; CP = { on, x, w }; if (S.hide) { cs[0] = cs[1] = 0; } if (CALM) cs[0] = on ? 1 : 0; if (ch) { chipDom(); wake(); } },
+    chip(on, x, w) { const ch = CP.on !== on || CP.x !== x || CP.w !== w; CP = { on, x, w }; if (S.hide) cs[0] = cs[1] = 0; if (CALM) cs[0] = on ? 1 : 0; if (cs[0] < .02 || CALM) { cw[0] = w; cw[1] = 0; } if (ch) chipDom(); cleared = false; wake(); },
     hold: () => Math.max(0, hold),
     rows(list) { R = list.map((el, i) => { const o = R[i], n = { el, w: el.offsetWidth, x: o ? o.x : [sp.x[0], 0], y: o ? o.y : [sp.y[0], 0], hw: o ? o.hw : [20, 0], o: o ? o.o : 0 }; el.classList.toggle('flat', !gl); return n; }); },
     rowRects() { return R.map((r, i) => { const t = rowT(r, i); return [t.x - r.w / 2, t.y - 24, r.w, 48]; }); },
@@ -368,12 +369,21 @@ const FL = (() => {
     glow(a) { if (!CALM) flow = Math.max(flow, a); wake(); },
     wave(w) { if (CALM || S.hide) return; WV.push(Object.assign({ k: 0, warm: 0, wait: 0 }, w, { t: -(w.wait || 0) })); if (WV.length > 5) WV.shift(); wake(); },
     tick(dt) {
-      // pillret glider genom kamerahålet: snabbt in, fjädrande ut, och alltid efter kortet
-      const ct = CP.on && dead ? 1 : 0, cm = Math.abs(cs[0] - ct) > .002 || Math.abs(cs[1]) > .02;
-      if (cm) { for (let i = 0; i < 4; i++) step(cs, ct, ct ? 300 : 1100, ct ? ze(.62) : 1, dt / 4); if (!ct && cs[0] < .015) cs[0] = cs[1] = 0; } else if (cs[0] !== ct) { cs[0] = ct; cs[1] = 0; }
-      cMove = cm && cs[0] !== ct; chipDom();
-      if (cMove && dead) { if (++seen > 4) {} T += dt; flow *= Math.exp(-dt / .5); for (let i = WV.length; i--;) if ((WV[i].t += dt) >= WV[i].d) WV.splice(i, 1); cleared = false; draw(); return true; }
-      if (dead && !WV.length) { seen = 0; slow = 12; if (!cleared) { cleared = true; op = 0; draw(); card.style.opacity = 0; R.forEach(r => r.el.style.opacity = 0); } return false; }
+      // pillret glider genom kamerahålet: snabbt in, fjädrande ut, och alltid efter kortet. det är vätska även i vila, så inget byts ut när det stannar
+      const ct = CP.on && dead ? 1 : 0;
+      for (let i = 0; i < 4; i++) { step(cs, ct, ct ? 210 : 1100, ct ? ze(.52) : 1, dt / 4); step(cw, CP.w, 260, .9, dt / 4); }
+      if (!ct && cs[0] < .015) cs[0] = cs[1] = 0;
+      if (Math.abs(cs[0] - ct) < .0012 && Math.abs(cs[1]) < .012) { cs[0] = ct; cs[1] = 0; } if (Math.abs(cw[0] - CP.w) < .06 && Math.abs(cw[1]) < .6) { cw[0] = CP.w; cw[1] = 0; }
+      cMove = cs[0] !== ct || cw[0] !== CP.w; chipDom();
+      if (dead) {
+        const live = cMove || WV.length > 0 || flow > 0 || wob > 0;
+        if (!live && cleared) { seen = 0; slow = 12; return false; }
+        T += dt; const v = Math.abs(cs[1]) * CP.w; wob += (Math.min(3.2, v * .011) * fl * 2 - wob) * Math.min(1, dt * (v > 60 ? 16 : 4.2)); if (!cMove && wob < .035) wob = 0;
+        flow *= Math.exp(-dt / .42); if (flow < .008) flow = 0;
+        for (let i = WV.length; i--;) if ((WV[i].t += dt) >= WV[i].d) WV.splice(i, 1);
+        if (!live && qual < 1) { qual = 1; api.size(); } // vilobilden i full skärpa
+        cleared = !live; if (!live) card.style.opacity = 0; draw(); return true;
+      }
       // hackar det sänks bara vätskans upplösning, aldrig texten
       if (++seen > 4) { slow += (dt * 1000 - slow) * .12; if (slow > 23 && qual > .5) { qual *= .75; slow = 12; seen = -8; api.size(); } }
       T += dt; cleared = false; let rv = 0;
@@ -415,18 +425,18 @@ const FL = (() => {
       return closing || fall || WV.length > 0 || flow > 0 || v > 2 || wob > 0 || born < .9 || neck < .8 || Math.abs(sp.lv[1]) > .004 || live;
     }
   };
-  function gone() { dead = true; closing = false; tgt = null; px = py = 0; op = 0; mini = false; card.dataset.m = ''; inn.style.transform = ''; }
+  function gone() { dead = true; wob = Math.min(wob, 1.5); flow = Math.max(flow, CALM || quickOut ? 0 : .75); closing = false; tgt = null; px = py = 0; op = 0; mini = false; card.dataset.m = ''; inn.style.transform = ''; }
   // pillrets form: högerkanten styr, vänsterkanten stannar i hålet. innehållet sitter i högerkanten och glider med
-  function chipBox() { const c = cam(), re = c.x + c.r * .6 + (CP.x + CP.w - c.x - c.r * .6) * cs[0], le = Math.min(CP.x, Math.max(c.x - c.r * .6, re - CP.w)), w = Math.max(0, re - le), h = Math.min(26, Math.max(c.r * 1.2, 9 + 17 * ss(8, 40, w))); return { l: le, w, h, y: c.y }; }
-  function chipDom() { const b = chipBox(), st = chip.style, vis = cs[0] > .01 && CP.w > 0; chip.classList.toggle('v', vis); chip.classList.toggle('set', vis && !cMove); if (!vis) return; st.left = b.l.toFixed(1) + 'px'; st.top = (b.y - b.h / 2).toFixed(1) + 'px'; st.width = b.w.toFixed(1) + 'px'; st.height = b.h.toFixed(1) + 'px'; }
+  function chipBox() { const c = cam(), re = c.x + c.r * .6 + (CP.x + cw[0] - c.x - c.r * .6) * cs[0], le = Math.min(CP.x, Math.max(c.x - c.r * .6, re - cw[0])), w = Math.max(0, re - le), h = Math.max(c.r * 1.2, 9 + 17 * ss(8, 40, w) - clamp(cs[1] * .55, -2.5, 3.5) * ss(20, 60, w)); return { l: le, w, h, y: c.y }; }
+  function chipDom() { const b = chipBox(), st = chip.style, vis = cs[0] > .01 && CP.w > 0; chip.classList.toggle('v', vis); if (!vis) return; st.left = b.l.toFixed(1) + 'px'; st.top = (b.y - b.h / 2).toFixed(1) + 'px'; st.width = b.w.toFixed(1) + 'px'; st.height = b.h.toFixed(1) + 'px'; ci.style.right = Math.max(0, b.w - cw[0]).toFixed(1) * .72 + 'px'; }
   const rowT = () => ({ on: false, x: sp.x[0], y: sp.y[0] });
   function draw() {
-    if (!gl) return; if (op <= 0 && !WV.length && !cMove) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+    if (!gl) return; const chipOn = cs[0] > .01 && cw[0] > 1; if (op <= 0 && !WV.length && !chipOn) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
     const act = closing || fall ? 0 : 1 - ss(.22, .8, born), h = Math.max(2, sp.h[0]), w = Math.max(2, sp.w[0]), near = closing ? 1 - ss(30, 90, Math.hypot(sp.y[0] - O.y, sp.x[0] - O.x)) : 1 - ss(.1, .3, neck);
-    const W0 = !cMove && WV[0], cx = dead && W0 ? W0.x : dead ? cam().x : sp.x[0], cy = dead && W0 ? W0.y : dead ? cam().y : sp.y[0];
-    gl.uniform2f(u.S, W, H); gl.uniform1f(u.D, DPR * qual); gl.uniform1f(u.T, T % 900); gl.uniform1f(u.rad, dead ? 1 : clamp(sp.r[0], 1, Math.min(w, h) / 2)); gl.uniform1f(u.wob, wob); gl.uniform1f(u.op, cMove ? 1 : clamp(op, 0, 1)); gl.uniform1f(u.flow, flow * (.35 + fl * 1.3 > 1.2 ? 1.2 : .35 + fl * 1.3)); gl.uniform1f(u.sb, S.sb || 34); gl.uniform1f(u.nr, closing || dead ? 130 : 64); gl.uniform1f(u.th, light); gl.uniform1f(u.fk, .35 + fl * 1.3);
-    gl.uniform4f(u.C, cx, cy, dead ? 1 : w / 2, dead ? 1 : h / 2); const cb = cMove && chipBox(), kr = dead || hold > 0 ? (cb ? (cam().r + 1.5) * ss(.02, .3, cs[0]) * (1 - ss(.75, 1, cs[0])) : 0) : O.r * near * (closing ? ss(10, 70, Math.max(w, h)) : 1);
-    gl.uniform4f(u.K, dead ? cam().x : O.x, dead ? cam().y : O.y, kr, 40 * (.3 + fl * 1.4) + 1);
+    const cx = dead ? cam().x : sp.x[0], cy = dead ? cam().y : sp.y[0];
+    gl.uniform2f(u.S, W, H); gl.uniform1f(u.D, DPR * qual); gl.uniform1f(u.T, T % 900); gl.uniform1f(u.rad, dead ? 1 : clamp(sp.r[0], 1, Math.min(w, h) / 2)); gl.uniform1f(u.wob, wob); gl.uniform1f(u.op, chipOn ? 1 : clamp(op, 0, 1)); gl.uniform1f(u.flow, flow * (.35 + fl * 1.3 > 1.2 ? 1.2 : .35 + fl * 1.3)); gl.uniform1f(u.sb, S.sb || 34); gl.uniform1f(u.nr, closing || dead ? 130 : 64); gl.uniform1f(u.th, light); gl.uniform1f(u.fk, .35 + fl * 1.3);
+    gl.uniform4f(u.C, cx, cy, dead ? 1 : w / 2, dead ? 1 : h / 2); const cb = chipOn && chipBox(), kn = dead || hold > 0 ? (cb ? ss(.02, .3, cs[0]) * (1 - ss(.6, .97, cs[0])) : 0) : near * (closing ? ss(10, 70, Math.max(w, h)) : 1), kr = (dead ? cam().r + 1.5 : O.r) * kn;
+    gl.uniform4f(u.K, dead ? cam().x : O.x, dead ? cam().y : O.y, kr, (dead ? 24 : 40) * kn * (.3 + fl * 1.4) + 1);
     const ar = act * Math.min(h * .42, 24) * Math.min(1.3, fl * 2); gl.uniform3fv(u.B, [sp.ax[0], sp.ay[0], ar, sp.bx[0], sp.by[0], ar]);
     const RR = new Float32Array(12); if (!dead) R.forEach((r, i) => RR.set([r.x[0], r.y[0], Math.max(1, r.hw[0]), !fall && (r.on || r.o > .03) ? 24 : 0], i * 4)); if (cb && cb.w > 1) RR.set([cb.l + cb.w / 2, cb.y, cb.w / 2, cb.h / 2], 0); gl.uniform4fv(u.R, RR); gl.uniform1f(u.kk, cb ? 12 * (.35 + fl * 1.3) : (closing ? 26 : 9 + 20 * (1 - ss(.35, 1, born))) * (.35 + fl * 1.3));
     const t = tgt, L = [0, 0, 0, 0]; gl.uniform4f(u.L, ...L);

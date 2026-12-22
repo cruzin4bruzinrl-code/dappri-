@@ -22,7 +22,8 @@ class ActivityListener : NotificationListenerService() {
         /** Klockappar: timer, tidtagarur och alarm räknas alltid som pågående. */
         val CLOCKS = setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock", "com.android.deskclock")
         val RECORDERS = setOf("com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
-        private val PAY_WORD = Regex("(?i)(köp|betal|kortköp|swish|purchase|payment|paid|transaktion)")
+        private val PAY_WORD = Regex("(?i)(kortköp|köp|betal|skickat|purchase|payment|paid|transaktion)")
+        private val PAY_APP = Regex("(?i)(bank|swish|bankgirot|wallet|spay|klarna|nordea|\\.seb|revolut|lunar|paypal|handelsbanken|skandia)")
         private val PAY_SUM = Regex("(?i)\\d+([.,]\\d{1,2})?\\s?(kr|sek)\\b")
         /** System och skärminspelning ska aldrig bli droppar. */
         val IGNORE = setOf(
@@ -63,11 +64,8 @@ class ActivityListener : NotificationListenerService() {
             m.addOnActiveSessionsChangedListener(sessionListener, cn(), handler)
         } catch (e: SecurityException) { }
         sessionsChanged(safeSessions())
-        Hub.lives.clear()
-        Hub.inbox.clear()
-        Hub.cancelFn = { k -> try { cancelNotification(k) } catch (e: Exception) { } }
-        try { activeNotifications?.forEach { consider(it); toInbox(it) } } catch (e: Exception) { }
-        Hub.markSeen()
+        clearLives()
+        try { activeNotifications?.forEach { consider(it) } } catch (e: Exception) { }
         Hub.changed()
     }
 
@@ -77,9 +75,12 @@ class ActivityListener : NotificationListenerService() {
         controllers.values.forEach { it.unregisterCallback(callback) }
         controllers.clear()
         Hub.media = null
-        Hub.lives.clear()
+        clearLives()
         Hub.changed()
     }
+
+    /** Bara det som kommer från notiser: laddning, möte och uppdatering ägs av DropService och ska ligga kvar. */
+    private fun clearLives() { Hub.lives.keys.filter { !it.startsWith("dappri-") }.forEach { Hub.lives.remove(it) } }
 
     private fun sessionsChanged(list: List<MediaController>?) {
         val l = list ?: emptyList()
@@ -132,81 +133,21 @@ class ActivityListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         consider(sbn)
         try { maybePayment(sbn) } catch (e: Exception) { }
-        try { toInbox(sbn) } catch (e: Exception) { Hub.err("inbox", e) }
-        try { maybePeek(sbn) } catch (e: Exception) { Hub.err("peek", e) }
         Hub.changed()
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        var changed = Hub.lives.remove(sbn.key) != null
-        if (Hub.removePeek(sbn.key)) changed = true
-        Hub.inbox.remove(sbn.key)?.let { Hub.toHistory(it); changed = true }
-        Hub.seen.remove(sbn.key)
-        if (changed) Hub.changed()
+        if (Hub.lives.remove(sbn.key) != null) Hub.changed()
     }
 
-    private val seen = HashSet<String>()
-
-    @Suppress("DEPRECATION")
-    private fun maybePeek(sbn: StatusBarNotification) {
-        val pkg = sbn.packageName
-        if (!Hub.peekOn || pkg == packageName || pkg in IGNORE) return
-        val n = sbn.notification
-        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val ex = n.extras
-        if ((ex.getString(Notification.EXTRA_TEMPLATE) ?: "").contains("MediaStyle")) return
-        val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
-        val isCall = n.category == Notification.CATEGORY_CALL
-        val firstTime = seen.add(sbn.key)
-        if (seen.size > 400) seen.clear()
-
-        if (isCall && !Hub.cfg.callPeek) return
-        // Samsungs popupar påslagna: dappri visar inte samma notis en gång till
-        if (!isCall && android.provider.Settings.Global.getInt(contentResolver, "heads_up_notifications_enabled", 1) == 1) return
-
-        if (isCall) {
-            // besvarat samtal blir en pågående aktivitet i stället
-            if (chrono) { Hub.removePeek(sbn.key); return }
-        } else {
-            if (sbn.isOngoing) return
-            if (!firstTime && n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0) return
-            val r = NotificationListenerService.Ranking()
-            if (currentRanking?.getRanking(sbn.key, r) == true) {
-                if (r.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT) return
-                if (!r.matchesInterruptionFilter()) return
-            }
-        }
-
-        var answer: PendingIntent? = ex.getParcelable(Notification.EXTRA_ANSWER_INTENT)
-        var decline: PendingIntent? = ex.getParcelable(Notification.EXTRA_DECLINE_INTENT)
-            ?: ex.getParcelable(Notification.EXTRA_HANG_UP_INTENT)
-        val acts = n.actions
-        if (isCall && acts != null && acts.size >= 2) {
-            if (decline == null) decline = acts[0].actionIntent
-            if (answer == null) answer = acts[acts.size - 1].actionIntent
-        }
-        val large = n.getLargeIcon()?.loadDrawable(this)
-        val dr = large ?: n.smallIcon?.loadDrawable(this)
-        val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
-        Hub.pushPeek(PeekInfo(
-            sbn.key,
-            if (isCall) "Inkommande samtal" else appLabel(pkg),
-            ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: appLabel(pkg),
-            (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.replace('\n', ' ') ?: "",
-            dr, large == null, accent, n.contentIntent, isCall, answer, decline,
-            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime, full = fullText(ex),
-        ))
-    }
-
-    /** Betalning: ringen runt kameran lyser grönt en stund. Inget eget kort, så inget dubbelt. */
+    /** Betalning: bara från bank- och betalappar, så att reklam med priser inte räknas. */
     private fun maybePayment(sbn: StatusBarNotification) {
-        if (!Hub.cfg.pay || sbn.isOngoing || sbn.packageName == packageName) return
+        if (!Hub.cfg.pay || sbn.isOngoing || !PAY_APP.containsMatchIn(sbn.packageName)) return
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 || System.currentTimeMillis() - sbn.postTime > 60_000) return
         val ex = sbn.notification.extras
-        val s = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}"
-        if (PAY_WORD.containsMatchIn(s) && PAY_SUM.containsMatchIn(s)) {
-            Hub.flash(0xFF7AF0B8.toInt(), 1f, 3500)
-            Hub.toast(PAY_SUM.find(s)?.value?.let { "Betalt $it" } ?: "Betalning", appLabel(sbn.packageName), "check")
-        }
+        val t = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}"
+        val sum = PAY_SUM.find(t)?.value ?: return
+        if (PAY_WORD.containsMatchIn(t)) Hub.toast("Betalt $sum", appLabel(sbn.packageName), "check", secret = true)
     }
 
     private fun consider(sbn: StatusBarNotification) {
@@ -229,8 +170,8 @@ class ActivityListener : NotificationListenerService() {
 
         val chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
         val countDown = ex.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
-        val pMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
-        val pVal = ex.getInt(Notification.EXTRA_PROGRESS, 0)
+        var pMax = ex.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        var pVal = ex.getInt(Notification.EXTRA_PROGRESS, 0)
         val cat = n.category
         val liveCats = setOf(
             Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_STOPWATCH,
@@ -238,7 +179,13 @@ class ActivityListener : NotificationListenerService() {
         )
         // Android 16: "Live Updates" (befordrade pågående notiser) – flaggan och önskemålet i extras
         val promoted = (n.flags and 0x00040000) != 0 || ex.getBoolean("android.requestPromotedOngoing", false)
-        val live = sbn.isOngoing && (chrono || cat in liveCats || pMax > 0 || pkg in CLOCKS || promoted)
+        // Android 16/17: förlopp i etapper och mätvärden läses ur notisens stil
+        var metrics = emptyList<Metric>()
+        if (template.contains("ProgressStyle") || template.contains("MetricStyle")) styleOf(n)?.let { st ->
+            if (template.contains("MetricStyle")) metrics = metricsOf(st)
+            else (call(st, "getProgressMax") as? Int)?.let { m -> if (m > 0) { pMax = m; pVal = (call(st, "getProgress") as? Int) ?: pVal } }
+        }
+        val live = sbn.isOngoing && (chrono || cat in liveCats || pMax > 0 || pkg in CLOCKS || promoted || metrics.isNotEmpty())
         if (sbn.isOngoing) {
             Hub.ongoingDbg.remove(sbn.key)
             Hub.ongoingDbg[sbn.key] = "${pkg.substringAfterLast('.')} kat=${cat ?: "-"} kronometer=$chrono${if (countDown) "↓" else ""} förlopp=$pVal/$pMax när=${(n.`when` - System.currentTimeMillis()) / 1000}s flaggor=${Integer.toHexString(n.flags)} live=$live \"${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}\""
@@ -271,7 +218,31 @@ class ActivityListener : NotificationListenerService() {
         Hub.lives[sbn.key] = LiveInfo(
             sbn.key, pkg, label, title, text, whenMs, ch, down,
             pVal, pMax, n.contentIntent, n.smallIcon, accent, actsOf(n), seenAt,
-        ).also { it.tstr = tstr }
+        ).also {
+            it.tstr = tstr; it.metrics = metrics
+            it.crit = ex.getCharSequence("android.shortCriticalText")?.toString()?.takeIf { c -> c.isNotBlank() }
+        }
+    }
+
+    // API-nivå 36 och 37 finns inte i den SDK som appen byggs mot, därför anropas de med namn
+    private fun call(o: Any, m: String): Any? = try { o.javaClass.getMethod(m).invoke(o) } catch (e: Throwable) { null }
+    private fun styleOf(n: Notification): Any? = try { Notification.Builder.recoverBuilder(this, n).style } catch (e: Throwable) { null }
+    private fun metricsOf(st: Any): List<Metric> = ((call(st, "getMetrics") as? List<*>) ?: emptyList<Any>()).filterNotNull().take(3).mapNotNull { m ->
+        val v = call(m, "getValue") ?: return@mapNotNull null
+        val label = call(m, "getLabel")?.toString() ?: ""
+        val timer = call(v, "isTimer") as? Boolean
+        if (timer != null) { // tid: går den, eller står den still?
+            val paused = call(v, "getPausedDuration") as? java.time.Duration
+            if (paused != null) return@mapNotNull Metric(label, Fmt.dur(paused.toMillis()), null, timer)
+            val zero = (call(v, "getZeroTime") as? java.time.Instant)?.toEpochMilli()
+                ?: (call(v, "getZeroElapsedRealtime") as? Long)?.let { System.currentTimeMillis() - SystemClock.elapsedRealtime() + it }
+                ?: return@mapNotNull null
+            return@mapNotNull Metric(label, "", zero, timer)
+        }
+        val raw = call(v, "getValue") ?: return@mapNotNull null
+        val unit = call(v, "getUnit")?.toString()?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
+        val text = if (raw is Float || raw is Double) String.format(java.util.Locale("sv"), "%.1f", (raw as Number).toDouble()) else raw.toString()
+        Metric(label, text + unit, null, false)
     }
 
     /** Bygger upp notisens egen vy och letar efter en kronometer eller en tid i text. (when, nedräkning, tidstext) */
@@ -295,51 +266,8 @@ class ActivityListener : NotificationListenerService() {
         }
     } catch (e: Throwable) { null }
 
-    /** Lägg vanliga notiser i dapprins notislista. */
-    private fun toInbox(sbn: StatusBarNotification) {
-        val pkg = sbn.packageName
-        val n = sbn.notification
-        val ex = n.extras
-        val skip = pkg == packageName || pkg in IGNORE || sbn.isOngoing ||
-            n.flags and Notification.FLAG_GROUP_SUMMARY != 0 ||
-            (ex.getString(Notification.EXTRA_TEMPLATE) ?: "").contains("MediaStyle")
-        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        if (skip || title.isNullOrBlank()) { Hub.inbox.remove(sbn.key); return }
-        val large = try { n.getLargeIcon()?.loadDrawable(this) } catch (e: Exception) { null }
-        val dr = large ?: try { n.smallIcon?.loadDrawable(this) } catch (e: Exception) { null }
-        val accent = if (n.color != 0) Tint.fromColor(n.color).first else 0xFF7DD3FC.toInt()
-        Hub.inbox.remove(sbn.key)
-        Hub.history.remove(sbn.key); Hub.removedAt.remove(sbn.key)
-        if (n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) Hub.seen.remove(sbn.key)
-        Hub.inbox[sbn.key] = PeekInfo(
-            sbn.key, appLabel(pkg), title,
-            (ex.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().replace('\n', ' '),
-            dr, large == null, accent, n.contentIntent, false, null, null,
-            app = appLabel(pkg), actions = actsOf(n), time = sbn.postTime, full = fullText(ex),
-        )
-        while (Hub.inbox.size > 60) Hub.inbox.remove(Hub.inbox.keys.first())
-    }
-
-    /** Hela texten: lång text, rader eller de senaste meddelandena i en konversation. */
-    @Suppress("DEPRECATION")
-    private fun fullText(ex: android.os.Bundle): String {
-        ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.let { if (it.isNotBlank()) return it.toString() }
-        val msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
-        if (!msgs.isNullOrEmpty()) {
-            return msgs.takeLast(6).mapNotNull { b ->
-                (b as? android.os.Bundle)?.let { m ->
-                    val who = m.getCharSequence("sender")?.toString()
-                    val t = m.getCharSequence("text")?.toString() ?: return@let null
-                    if (who.isNullOrBlank()) t else "$who: $t"
-                }
-            }.joinToString("\n")
-        }
-        ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.let { if (it.isNotEmpty()) return it.joinToString("\n") }
-        return ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-    }
-
     private fun actsOf(n: Notification): List<Act> =
-        n.actions?.take(3)?.map { Act(it.title?.toString() ?: "", it.actionIntent, !it.remoteInputs.isNullOrEmpty()) } ?: emptyList()
+        n.actions?.take(5)?.map { Act(it.title?.toString() ?: "", it.actionIntent, !it.remoteInputs.isNullOrEmpty()) } ?: emptyList()
 
     private fun appLabel(pkg: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()

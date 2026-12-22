@@ -16,6 +16,8 @@ import android.view.accessibility.AccessibilityEvent
 /** Håller Droppen-fönstret ovanpå statusraden och söker uppdateringar. */
 class DropService : AccessibilityService() {
 
+    companion object { var instance: DropService? = null; private set }
+
     private var aura: AuraWindow? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -53,7 +55,7 @@ class DropService : AccessibilityService() {
     }
 
     private fun onBattery(i: Intent) {
-        if (i.action == Intent.ACTION_BATTERY_LOW) { Hub.flash(0xFFF28B82.toInt(), 0.15f, 4500); Hub.toast("Lågt batteri", "Sätt i laddaren snart", "batt"); return }
+        if (i.action == Intent.ACTION_BATTERY_LOW) { if (Hub.cfg.charge) Hub.toast("Lågt batteri", "Sätt i laddaren snart", "batt"); return }
         val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
         val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val pct = if (level >= 0) level * 100 / scale else return
@@ -137,7 +139,7 @@ class DropService : AccessibilityService() {
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { syncLock(); handler.postDelayed({ try { checkEnv() } catch (e: Throwable) { } }, 500) }
+        override fun onReceive(c: Context, i: Intent) { syncLock(); aura?.setScreen(i.action != Intent.ACTION_SCREEN_OFF); handler.postDelayed({ try { checkEnv() } catch (e: Throwable) { } }, 500) }
     }
 
     private fun syncLock() {
@@ -153,12 +155,9 @@ class DropService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        val prefs = getSharedPreferences("dappri", MODE_PRIVATE)
-        Hub.demo = prefs.getBoolean("demo", false)
-        Hub.style = "aura"
-        Hub.peekOn = prefs.getBoolean("peek", true)
-        Hub.theme = prefs.getString("theme", "liquid") ?: "liquid"
-        Hub.cfg.load(prefs)
+        instance = this
+        Hub.demo = false
+        Hub.cfg.load(getSharedPreferences("dappri", MODE_PRIVATE))
         val wm = getSystemService(WindowManager::class.java)
         try {
             aura = AuraWindow(this, wm).also { it.attach() }
@@ -192,13 +191,17 @@ class DropService : AccessibilityService() {
             if (pkg == "com.samsung.android.app.smartcapture") shots?.fallback()
             if (pkg.isNotEmpty() && pkg != packageName && pkg !in OVERLAYS) evPkg = pkg
         }
-        // fönsterlistan är först rätt en stund efter händelsen: kolla då, en gång
-        if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { handler.removeCallbacks(envCheck); handler.removeCallbacks(envLate); handler.postDelayed(envCheck, 220); handler.postDelayed(envLate, 900) }
+        // direkt, så att dappri hinner undan för Samsungs panel, och igen när fönsterlistan har satt sig
+        if (t == AccessibilityEvent.TYPE_WINDOWS_CHANGED || t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            for (r in listOf(envNow, envCheck, envLate)) handler.removeCallbacks(r)
+            handler.post(envNow); handler.postDelayed(envCheck, 220); handler.postDelayed(envLate, 900)
+        }
     }
 
     private var sawStatusBar = false
     private var evPkg: String? = null
     private val envCheck = Runnable { try { checkEnv(false) } catch (e: Throwable) { Hub.err("miljö", e) } }
+    private val envNow = Runnable { try { checkEnv(false) } catch (e: Throwable) { Hub.err("miljö", e) } }
     private val envLate = Runnable { try { checkEnv(true) } catch (e: Throwable) { Hub.err("miljö", e) } }
     /** Fönster som lägger sig ovanpå appen utan att byta app: ska inte ändra dapprins läge. */
     private val OVERLAYS = setOf("com.samsung.android.app.smartcapture", "com.android.systemui", "com.samsung.android.app.cocktailbarservice", "com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
@@ -210,18 +213,18 @@ class DropService : AccessibilityService() {
         val wm = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
         val d = resources.displayMetrics.density
         val locked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        var shade = false; var sb = false; var ime = false; var appPkg: String? = null
+        var shade = false; var sb = false; var ime = 0f; var bar: android.view.accessibility.AccessibilityWindowInfo? = null; var appPkg: String? = null
         val names = StringBuilder()
         val r = android.graphics.Rect()
         for (w in ws) {
             w.getBoundsInScreen(r)
             when (w.type) {
-                android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> ime = true
+                android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> if (r.height() > 60 * d) ime = r.top / d
                 android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION -> if (appPkg == null && (w.isActive || w.isFocused))
                     appPkg = try { w.root?.packageName?.toString() } catch (e: Exception) { null }
                 android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> {
                     names.append(w.title ?: "?").append(':').append(r.height()).append(' ')
-                    if (r.top <= 0 && r.height() in 1..(80 * d).toInt() && r.width() >= wm.width() * 0.9) sb = true
+                    if (r.top <= 0 && r.height() in 1..(80 * d).toInt() && r.width() >= wm.width() * 0.9) { sb = true; bar = w }
                     if (r.height() > wm.height() * 0.6 && r.width() >= wm.width() * 0.9 && !locked) shade = true
                 }
             }
@@ -233,9 +236,24 @@ class DropService : AccessibilityService() {
             Hub.fgPkg = fg; android.util.Log.i("dappri", "fg=$fg" + if (appPkg.isNullOrEmpty()) " (händelse)" else ""); Hub.changed()
         }
         val full = sawStatusBar && !sb && !locked
-        Hub.env = "panel=$shade helskärm=$full tangentbord=$ime | $names"
+        Hub.env = "panel=$shade helskärm=$full tangentbord=$ime ledigt=${Hub.freeRight} | $names"
+        if (late) bar?.let { Hub.freeRight = freeRight(it, wm.width(), d) }
+        if (Hub.imeTop != ime) { Hub.imeTop = ime; Hub.changed() }
         ov.setEnv(shade, full)
     }
+    /** Var Samsungs ikoner börjar till höger om kameran. 0 = går inte att läsa. */
+    private fun freeRight(w: android.view.accessibility.AccessibilityWindowInfo, width: Int, d: Float): Float {
+        val from = width / 2f + 16 * d; var min = Float.MAX_VALUE; var left = 90
+        val r = android.graphics.Rect()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?) {
+            if (n == null || left-- <= 0) return
+            if (n.childCount == 0) { n.getBoundsInScreen(r); if (n.isVisibleToUser && r.width() in 1..(width / 3) && r.left > from) min = minOf(min, r.left.toFloat()) }
+            else for (i in 0 until n.childCount) walk(n.getChild(i))
+        }
+        try { walk(w.root) } catch (e: Throwable) { return 0f }
+        return if (min == Float.MAX_VALUE) 0f else min / d
+    }
+
     override fun onInterrupt() {}
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -244,7 +262,7 @@ class DropService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        Hub.serviceUp = false
+        Hub.serviceUp = false; instance = null
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(battReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(sysReceiver) } catch (e: Exception) { }
@@ -259,6 +277,7 @@ class DropService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         aura?.detach()
         aura = null
+        instance = null
         super.onDestroy()
     }
 }

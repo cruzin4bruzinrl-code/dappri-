@@ -62,7 +62,8 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
 
     init {
         web.setBackgroundColor(Color.TRANSPARENT)
-        web.settings.javaScriptEnabled = true; web.settings.domStorageEnabled = true
+        web.settings.javaScriptEnabled = true
+        if (android.os.Build.VERSION.SDK_INT >= 35) web.requestedFrameRate = android.view.View.REQUESTED_FRAME_RATE_CATEGORY_HIGH // 120 Hz medan något rör sig
         web.settings.allowFileAccess = true
         web.settings.domStorageEnabled = true
         web.isVerticalScrollBarEnabled = false; web.isHorizontalScrollBarEnabled = false

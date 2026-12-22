@@ -62,7 +62,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
 
     init {
         web.setBackgroundColor(Color.TRANSPARENT)
-        web.settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+        web.settings.javaScriptEnabled = true; web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
         web.settings.domStorageEnabled = true
         web.isVerticalScrollBarEnabled = false; web.isHorizontalScrollBarEnabled = false

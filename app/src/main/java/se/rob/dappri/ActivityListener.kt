@@ -21,14 +21,18 @@ class ActivityListener : NotificationListenerService() {
         /** Skärminspelning: blir en pågående aktivitet i Aura, aldrig en notis. */
         /** Klockappar: timer, tidtagarur och alarm räknas alltid som pågående. */
         val CLOCKS = setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock", "com.android.deskclock")
-        val RECORDERS = setOf("com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder")
+        /** Samsungs skärmbilder och skärminspelning är samma app. Bara själva inspelningen visas i dappri. */
+        const val CAPTURE = "com.samsung.android.app.smartcapture"
+        const val REC = "skarminspelning"
+        private const val OA = "android.ongoingActivityNoti."
+        private val TAP_STOP = Regex("(?i)(tryck|tap|touch).{0,40}(stopp|avslut|stop|end)")
+        private val RESUME = Regex("(?i)^(fortsätt|återuppta|starta|spela in|resume|continue|start)")
         private val PAY_WORD = Regex("(?i)(kortköp|köp|betal|skickat|purchase|payment|paid|transaktion)")
         private val PAY_APP = Regex("(?i)(bank|swish|bankgirot|wallet|spay|klarna|nordea|\\.seb|revolut|lunar|paypal|handelsbanken|skandia)")
         private val PAY_SUM = Regex("(?i)\\d+([.,]\\d{1,2})?\\s?(kr|sek)\\b")
         /** System och skärminspelning ska aldrig bli droppar. */
         val IGNORE = setOf(
-            "android", "com.android.systemui", "com.samsung.android.app.smartcapture",
-            "com.sec.android.app.screenrecorder", "com.samsung.android.screenrecorder",
+            "android", "com.android.systemui", CAPTURE,
         )
     }
 
@@ -137,7 +141,25 @@ class ActivityListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.key == recKey) { // Samsung byter ibland ut inspelningens notis mot en ny: tappa inte tiden
+            handler.postDelayed({
+                if (recKey != sbn.key) return@postDelayed
+                val n = try { activeNotifications?.firstOrNull { isRecording(it) } } catch (e: Exception) { null }
+                if (n != null) consider(n) else { recKey = null; Hub.lives.remove(REC) }
+                Hub.changed()
+            }, 350)
+            return
+        }
         if (Hub.lives.remove(sbn.key) != null) Hub.changed()
+    }
+
+    private var recKey: String? = null
+    /** Skärminspelningens egen pågående notis. Skärmbilder och sparade filer är inte pågående och räknas inte. */
+    private fun isRecording(s: StatusBarNotification): Boolean {
+        val n = s.notification
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) == 0) return false
+        val c = (n.channelId ?: "").lowercase()
+        return s.packageName == CAPTURE || "screen" in c && "record" in c
     }
 
     /** Betalning: bara från bank- och betalappar, så att reklam med priser inte räknas. */
@@ -152,14 +174,19 @@ class ActivityListener : NotificationListenerService() {
 
     private fun consider(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
-        if (pkg in RECORDERS && sbn.isOngoing) {
-            if (!Hub.cfg.rec) { Hub.lives.remove(sbn.key); return }
-            val n0 = sbn.notification
-            val seen0 = Hub.lives[sbn.key]?.firstSeen ?: System.currentTimeMillis()
-            val start = Hub.lives[sbn.key]?.whenMs ?: (if (n0.`when` > 0) n0.`when` else System.currentTimeMillis())
-            Hub.lives.remove(sbn.key)
-            Hub.lives[sbn.key] = LiveInfo(sbn.key, pkg, "Skärminspelning", "Spelar in skärmen", "", start, true, false,
-                0, 0, n0.contentIntent, null, 0xFFF28B82.toInt(), actsOf(n0), seen0)
+        note(sbn)
+        // Android samlar ibland notiser under en egen rubriknotis. Den är en dubblett av det som redan finns
+        if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) { Hub.lives.remove(sbn.key); return }
+        if (isRecording(sbn)) {
+            if (!Hub.cfg.rec) return
+            val n0 = sbn.notification; val old = Hub.lives[REC]
+            val own = if (n0.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)) n0.`when` else 0L
+            var acts = actsOf(n0)
+            val words = "${n0.extras.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${n0.extras.getCharSequence(Notification.EXTRA_TEXT) ?: ""}"
+            if (acts.isEmpty() && n0.contentIntent != null && TAP_STOP.containsMatchIn(words)) acts = listOf(Act("Stoppa", n0.contentIntent, false))
+            recKey = sbn.key
+            Hub.lives[REC] = LiveInfo(REC, pkg, "Skärminspelning", "Spelar in skärmen", "", old?.whenMs ?: own.takeIf { it > 0 } ?: sbn.postTime, true, false,
+                0, 0, null, null, 0xFFF28B82.toInt(), acts, old?.firstSeen ?: System.currentTimeMillis())
             return
         }
         if (pkg == packageName || pkg in IGNORE) return
@@ -185,12 +212,12 @@ class ActivityListener : NotificationListenerService() {
             if (template.contains("MetricStyle")) metrics = metricsOf(st)
             else (call(st, "getProgressMax") as? Int)?.let { m -> if (m > 0) { pMax = m; pVal = (call(st, "getProgress") as? Int) ?: pVal } }
         }
-        val live = sbn.isOngoing && (chrono || cat in liveCats || pMax > 0 || pkg in CLOCKS || promoted || metrics.isNotEmpty())
-        if (sbn.isOngoing) {
-            Hub.ongoingDbg.remove(sbn.key)
-            Hub.ongoingDbg[sbn.key] = "${pkg.substringAfterLast('.')} kat=${cat ?: "-"} kronometer=$chrono${if (countDown) "↓" else ""} förlopp=$pVal/$pMax när=${(n.`when` - System.currentTimeMillis()) / 1000}s flaggor=${Integer.toHexString(n.flags)} live=$live \"${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""}\""
-            while (Hub.ongoingDbg.size > 8) Hub.ongoingDbg.remove(Hub.ongoingDbg.keys.first())
-        }
+        // One UI:s egna livenotiser. 2 = visas bara på låsskärmen, av Samsung
+        val style = ex.get(OA + "style")?.toString()?.toIntOrNull() ?: 0
+        if (style >= 2 && pkg !in CLOCKS) { Hub.lives.remove(sbn.key); return }
+        // Samsungs klocka gör om en gående timer till en vanlig notis efter ungefär en minut. Den räknas ändå
+        val clockRuns = pkg in CLOCKS && (chrono || cat == Notification.CATEGORY_STOPWATCH)
+        val live = clockRuns || sbn.isOngoing && (chrono || cat in liveCats || pMax > 0 || pkg in CLOCKS || promoted || style == 1 || metrics.isNotEmpty())
         if (!live) { Hub.lives.remove(sbn.key); return }
 
         val tt = "${ex.getCharSequence(Notification.EXTRA_TITLE) ?: ""} ${ex.getCharSequence(Notification.EXTRA_TEXT) ?: ""}".lowercase()
@@ -205,15 +232,19 @@ class ActivityListener : NotificationListenerService() {
             chrono && countDown -> "Timer"
             else -> appLabel(pkg)
         }
-        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: label
-        val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ex.getString(OA + "primaryInfo") ?: label
+        val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ex.getString(OA + "secondaryInfo") ?: ""
         val accent = if (n.color != 0 && n.color != Notification.COLOR_DEFAULT) Tint.fromColor(n.color).first
         else 0xFFC4B5FD.toInt()
 
         val seenAt = Hub.lives[sbn.key]?.firstSeen ?: System.currentTimeMillis()
         // Samsungs klocka skickar ingen kronometer: läs tiden ur notisens egen vy
         var whenMs = n.`when`; var ch = chrono; var down = countDown; var tstr: String? = null
-        if (!chrono && pkg in CLOCKS) readClock(n)?.let { r -> if (r.first != null) { whenMs = r.first!!; ch = true; down = r.second } else tstr = r.third }
+        if (!chrono && (pkg in CLOCKS || style == 1)) readClock(n)?.let { r -> if (r.first != null) { whenMs = r.first!!; ch = true; down = r.second } else tstr = r.third }
+        // pausad: tiden står still, även om notisen har en klocka
+        if (ch && pkg in CLOCKS && n.actions?.any { a -> RESUME.containsMatchIn(a.title ?: "") } == true) {
+            tstr = Fmt.dur(kotlin.math.abs(whenMs - (if (chrono) sbn.postTime else System.currentTimeMillis()))); ch = false
+        }
         Hub.lives.remove(sbn.key) // flytta sist = senast
         Hub.lives[sbn.key] = LiveInfo(
             sbn.key, pkg, label, title, text, whenMs, ch, down,
@@ -247,10 +278,12 @@ class ActivityListener : NotificationListenerService() {
 
     /** Bygger upp notisens egen vy och letar efter en kronometer eller en tid i text. (when, nedräkning, tidstext) */
     private fun readClock(n: Notification): Triple<Long?, Boolean, String?>? = try {
-        val rv = n.bigContentView ?: n.contentView ?: n.headsUpContentView
-        if (rv == null) null else {
+        // Samsungs egen klockvy för livenotiser först, sedan notisens vanliga vyer
+        @Suppress("DEPRECATION") val own = n.extras.getParcelable<android.os.Parcelable>(OA + "chronometerRemoteView") as? android.widget.RemoteViews
+        var res: Triple<Long?, Boolean, String?>? = null
+        for (rv in listOfNotNull(own, n.bigContentView, n.contentView, n.headsUpContentView)) {
+            if (res?.first != null) break
             val root = rv.apply(this, android.widget.FrameLayout(this))
-            var res: Triple<Long?, Boolean, String?>? = null
             val timeRx = Regex("^\\d{1,2}:\\d{2}([:,.]\\d{2})?$")
             fun walk(v: android.view.View) {
                 if (res?.first != null) return
@@ -262,9 +295,20 @@ class ActivityListener : NotificationListenerService() {
                 if (v is android.widget.TextView && res == null) { val t = v.text?.toString()?.trim() ?: ""; if (timeRx.matches(t)) res = Triple(null, false, t) }
                 if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
             }
-            walk(root); res
+            walk(root)
         }
+        res
     } catch (e: Throwable) { null }
+
+    /** Felsökning: hur de senaste pågående notiserna ser ut, även de som dappri inte visar. */
+    private fun note(s: StatusBarNotification) {
+        val n = s.notification; val e = n.extras
+        if (!s.isOngoing && s.packageName !in CLOCKS && s.packageName != CAPTURE) return
+        val own = e.keySet().filter { it.startsWith(OA) }.joinToString(",") { it.removePrefix(OA) }
+        Hub.ongoingDbg.remove(s.key)
+        Hub.ongoingDbg[s.key] = "${s.packageName.removePrefix("com.")} kanal=${n.channelId} kat=${n.category ?: "-"} pågår=${s.isOngoing} kronometer=${e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)} när=${(n.`when` - System.currentTimeMillis()) / 1000}s flaggor=${Integer.toHexString(n.flags)} knappar=${n.actions?.joinToString("/") { it.title ?: "?" } ?: "-"} samsung=${own.ifEmpty { "-" }}"
+        while (Hub.ongoingDbg.size > 10) Hub.ongoingDbg.remove(Hub.ongoingDbg.keys.first())
+    }
 
     private fun actsOf(n: Notification): List<Act> =
         n.actions?.take(5)?.map { Act(it.title?.toString() ?: "", it.actionIntent, !it.remoteInputs.isNullOrEmpty()) } ?: emptyList()

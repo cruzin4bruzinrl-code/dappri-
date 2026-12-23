@@ -237,6 +237,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
 
     // ---------- läget till sidan ----------
 
+    private var lastSeen = ""
     private var pushQueued = false
     private fun schedulePush() {
         if (pushQueued) return
@@ -320,7 +321,7 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                     l.crit?.let { lo.put("crit", it) }
                     if (l.metrics.isNotEmpty()) lo.put("metrics", JSONArray(l.metrics.map { m -> JSONObject().put("l", m.label).put("v", m.value).put("down", m.down).also { j -> m.zero?.let { z -> j.put("zero", z) } } }))
                 }
-                lo.put("app", if (l.pkg == ctx.packageName) "" else appName(l.pkg)); lo.put("open", l.intent != null || l.pkg != ctx.packageName); lo.put("when", l.whenMs); lo.put("first", l.firstSeen)
+                lo.put("app", if (l.pkg == ctx.packageName) "" else appName(l.pkg)); lo.put("open", l.label != "Skärminspelning" && (l.intent != null || l.pkg != ctx.packageName)); lo.put("when", l.whenMs); lo.put("first", l.firstSeen)
                 lo.put("chrono", l.chrono); l.tstr?.let { lo.put("tstr", it) }; lo.put("down", l.countDown); lo.put("prog", l.progress); lo.put("max", l.progressMax)
                 lo.put("accent", l.accent and 0xFFFFFF)
                 lo.put("acts", JSONArray(l.actions.filter { !it.input && it.title.isNotBlank() }.map { it.title }))
@@ -328,6 +329,8 @@ class AuraWindow(private val ctx: Context, private val wm: WindowManager) : Fram
                 lives.put(lo)
             }
             o.put("lives", lives)
+            val seen = (if (hide) "gömd " else "syns ") + (0 until lives.length()).joinToString { i -> lives.getJSONObject(i).let { "${it.getString("label")}[${it.getString("title")}] tid=${it.getBoolean("chrono")} ned=${it.getBoolean("down")} text=${it.optString("tstr")} knappar=${it.getJSONArray("acts").length()} sedan=${(System.currentTimeMillis() - it.getLong("when")) / 1000}s" } }
+            if (seen.replace(Regex("sedan=\\S+"), "") != lastSeen) { lastSeen = seen.replace(Regex("sedan=\\S+"), ""); android.util.Log.i("dappri", "visar: $seen") }
             o.put("lamp", JSONObject().put("on", torchOn).put("lvl", torchLvl))
             if (Hub.toastLive()) o.put("toast", JSONObject().put("key", Hub.toastKey).put("title", if (sec && Hub.toastSecret) "Betalning klar" else Hub.toastTitle).put("sub", if (sec && Hub.toastSecret) "" else Hub.toastSub).put("icon", Hub.toastIcon)
                 .put("img", Hub.toastImg).put("tap", Hub.toastUri != null).put("ms", Hub.toastMs - (SystemClock.uptimeMillis() - Hub.toastAt)))

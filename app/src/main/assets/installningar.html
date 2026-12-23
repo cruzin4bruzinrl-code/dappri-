@@ -55,15 +55,14 @@ summary{list-style:none;min-height:60px;padding:19px 18px;font-weight:600}summar
 </div>
 <h2>Visa i dappri</h2>
 <div class="c" id="show"></div>
-<h2>Visas redan av One UI</h2>
-<p>Av från början, så att du inte ser samma sak två gånger.</p>
-<div class="c" id="dup"></div>
+<h2>Samma sak två gånger?</h2>
+<p>One UI visar redan det här själv. Slår du på något syns det på båda ställena.</p>
+<div class="c"><div class="r"><span><b>Samsungs piller i statusraden</b><small id="chp"></small></span><button class="bt" data-go="goodlock">Öppna</button></div><div id="dup"></div></div>
 <h2>Tyst läge</h2>
 <p>dappri göms helt i de här apparna.</p>
 <div class="c">
   <button class="r" role="switch" data-t="quiet_auto"><span><b>Spel, kamera och video</b><small>Känns igen automatiskt</small></span><i class="sw"></i></button>
   <button class="r" role="switch" data-t="c_autohide"><span><b>Helskärm och notispanel</b></span><i class="sw"></i></button>
-  <button class="r" role="switch" data-t="c_lock"><span><b>Visa på låsskärmen</b><small>Döljer du innehåll i One UI gör dappri likadant</small></span><i class="sw"></i></button>
   <button class="r" id="more"><span><b>Välj fler appar</b><small id="qn"></small></span><span class="bt" style="flex:none;display:grid;place-items:center">Visa</span></button>
   <div id="ap" hidden><input id="q" placeholder="Sök app" autocomplete="off"><div id="al"></div></div>
 </div>
@@ -77,15 +76,16 @@ summary{list-style:none;min-height:60px;padding:19px 18px;font-weight:600}summar
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],A=window.App||{ready(){},go(){},set(){},apps(){}};let S=null,apps=null;
 const sw=(k,b,s)=>`<button class="r" role="switch" data-t="${k}"><span><b>${b}</b>${s?`<small>${s}</small>`:''}</span><i class="sw"></i></button>`;
-$('#show').innerHTML=sw('c_music','Musik och media')+sw('c_timer','Timer, alarm och pågående i appar')+sw('c_nav','Vägbeskrivning')+sw('c_meet','Nästa möte','Femton minuter innan')+sw('c_rec','Skärminspelning')+sw('c_pay','Betalningar','Bara från bank- och betalappar');
-$('#dup').innerHTML=sw('s_charge','Laddning och lågt batteri')+sw('s_sound','Ljudläge och hörlurar')+sw('s_sys','Stör ej, flygplansläge och energisparläge')+sw('s_shot','Skärmbilder och inspelningar');
-const need=[['svc','Slå på dappri','Under Installerade appar i Tillgänglighet','Öppna'],['notif','Ge notisåtkomst','För musik, timer och väg','Öppna'],['inst','Tillåt självuppdatering','För nya versioner från GitHub','Öppna'],['cal','Kalender','Valfritt, för nästa möte','Tillåt'],['img','Bilder och videor','Valfritt, för skärmbilder','Tillåt']];
+$('#show').innerHTML=sw('c_music','Musik och media')+sw('c_timer','Timer, alarm och pågående i appar')+sw('c_nav','Vägbeskrivning')+sw('c_meet','Nästa möte','Femton minuter innan')+sw('c_rec','Skärminspelning');
+$('#dup').innerHTML=sw('s_charge','Laddning och lågt batteri')+sw('s_sound','Ljudläge och hörlurar')+sw('s_sys','Stör ej, flygplansläge och energisparläge')+sw('c_pay','Betalningar','Bankens egen notis kommer också')+sw('c_lock','På låsskärmen','Now Bar visar musik och timer där');
+const need=[['svc','Slå på dappri','Under Installerade appar i Tillgänglighet','Öppna'],['notif','Ge notisåtkomst','För musik, timer och väg','Öppna'],['inst','Tillåt självuppdatering','För nya versioner från GitHub','Öppna'],['cal','Kalender','Valfritt, för nästa möte','Tillåt']];
 function SET(s){S=s;const r=document.documentElement;r.classList.toggle('light',s.light);r.style.setProperty('--top',s.top+'px');r.style.setProperty('--bot',s.bot+'px');
   $$('[data-t]').forEach(e=>e.setAttribute('aria-checked',!!s.cfg[e.dataset.t]));
   $$('.sg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===s.cfg[g.dataset.k])));
   for(const k of['bounce','fluid'])if(document.activeElement!==$('#'+k)||!drag){$('#'+k).value=s.cfg[k];show(k)}
   $('#thx').textContent={dark:'Svart glas',light:'Vitt glas',auto:s.light?'Telefonen är i ljust läge nu':'Telefonen är i mörkt läge nu'}[s.cfg.theme2];
-  const miss=need.filter(n=>!s.ok[n[0]]&&(n[0]!=='img'||s.cfg.s_shot)&&(n[0]!=='cal'||s.cfg.c_meet));
+  $('#chp').textContent=s.chip===2?'Syns nu. Stäng av Ongoing chip i Good Lock, QuickStar':s.chip===1?'Har synts. Stäng av Ongoing chip i Good Lock, QuickStar':'Stäng av Ongoing chip i Good Lock, QuickStar';
+  const miss=need.filter(n=>!s.ok[n[0]]&&(n[0]!=='cal'||s.cfg.c_meet));
   $('#setup').innerHTML=miss.length?`<h2>Kvar att göra</h2><div class="c">${miss.map(n=>`<div class="r"><span><b>${n[1]}</b><small>${n[2]}</small></span><button class="bt ${n[0]==='svc'?'p':''}" data-go="${n[0]}">${n[3]}</button></div>`).join('')}</div>`:'';
   $('#try').textContent=s.demo?'Avsluta provet':'Prova dappri här';
   $('#bank').innerHTML=`<div class="r"><span><b>${s.ok.svc?'dappri är på':'dappri är pausad'}</b><small>${s.ok.bank?'Bankappar ser inte tjänsten när den är pausad':'Behöver Shizuku en gång för att kunna slå på sig igen'}</small></span>${s.ok.bank?`<button class="bt ${s.ok.svc?'':'p'}" data-go="pause">${s.ok.svc?'Pausa':'Slå på'}</button>`:'<button class="bt p" data-go="bank">Tillåt</button>'}</div><div class="r"><span><b>Knapp i snabbpanelen</b><small>Pausa och slå på utan att öppna appen</small></span><button class="bt" data-go="tile">Lägg till</button></div>`;

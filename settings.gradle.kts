@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "dappri"
 include(":app")
+include(":provare")

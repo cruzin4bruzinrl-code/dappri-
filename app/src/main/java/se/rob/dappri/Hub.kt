@@ -128,20 +128,23 @@ class Cfg {
     var place = "top"
     /** Ljuset i glaset tar färg från skivomslaget. */
     var tint = true
-    var haptic = true; var lock = true; var autoHide = true
-    var music = true; var timer = true; var nav = true; var meet = true; var pay = true; var rec = true
+    var haptic = true; var lock = false; var autoHide = true
+    var music = true; var timer = true; var nav = true; var meet = true; var pay = false; var rec = true
     /** Sådant som One UI redan visar själv: av från början så att inget visas dubbelt. */
-    var charge = false; var sound = false; var sys = false; var shot = false
+    var charge = false; var sound = false; var sys = false
     var quietAuto = true; var quiet: Set<String> = emptySet()
 
     fun load(p: android.content.SharedPreferences) {
+        // v51: allt som One UI redan visar själv stängs av en gång, så att inget dyker upp dubbelt
+        if (!p.getBoolean("en_gang_51", false)) p.edit().putBoolean("en_gang_51", true).putBoolean("s_charge", false).putBoolean("s_sound", false)
+            .putBoolean("s_sys", false).putBoolean("c_pay", false).putBoolean("c_lock", false).remove("s_shot").commit()
         bounce = p.getInt("bounce", 50); fluid = p.getInt("fluid", 50)
         theme = p.getString("theme2", "dark") ?: "dark"
         place = p.getString("place", "top") ?: "top"
-        tint = p.getBoolean("c_tint", true); haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", true); autoHide = p.getBoolean("c_autohide", true)
+        tint = p.getBoolean("c_tint", true); haptic = p.getBoolean("c_haptic", true); lock = p.getBoolean("c_lock", false); autoHide = p.getBoolean("c_autohide", true)
         music = p.getBoolean("c_music", true); timer = p.getBoolean("c_timer", true); nav = p.getBoolean("c_nav", true)
-        meet = p.getBoolean("c_meet", true); pay = p.getBoolean("c_pay", true); rec = p.getBoolean("c_rec", true)
-        charge = p.getBoolean("s_charge", false); sound = p.getBoolean("s_sound", false); sys = p.getBoolean("s_sys", false); shot = p.getBoolean("s_shot", false)
+        meet = p.getBoolean("c_meet", true); pay = p.getBoolean("c_pay", false); rec = p.getBoolean("c_rec", true)
+        charge = p.getBoolean("s_charge", false); sound = p.getBoolean("s_sound", false); sys = p.getBoolean("s_sys", false)
         quietAuto = p.getBoolean("quiet_auto", true); quiet = p.getStringSet("quiet", emptySet())?.toSet() ?: emptySet()
     }
 
@@ -174,6 +177,8 @@ object Hub {
     var serviceUp = false
     var listenerUp = false
     var env = ""
+    /** Samsungs eget piller (Now Bar) i statusraden: syns nu, och när det senast syntes. */
+    var oneChip = false; var oneChipAt = 0L
     var fgPkg = ""
     /** Var Samsungs ikoner börjar till höger i statusraden, och tangentbordets överkant. I punkter. */
     var freeRight = 0f; var imeTop = 0f

@@ -79,7 +79,6 @@ class DropService : AccessibilityService() {
         wasPlugged = plugged
     }
 
-    private var shots: Shots? = null
     /** Korta besked för Stör ej, flygplansläge och energisparläge. */
     private val sysReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -176,7 +175,6 @@ class DropService : AccessibilityService() {
             addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED); addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }
         registerReceiver(sysReceiver, sf, Context.RECEIVER_EXPORTED)
-        shots = Shots(this, handler).also { it.start() }
         handler.postDelayed(meetCheck, 3_000)
         syncLock()
         handler.postDelayed(updateCheck, 5_000)
@@ -187,8 +185,6 @@ class DropService : AccessibilityService() {
         val t = event?.eventType ?: return
         if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: ""
-            // Samsungs skärmbildsverktyg: kort besked även utan bildåtkomst
-            if (pkg == "com.samsung.android.app.smartcapture") shots?.fallback()
             if (pkg.isNotEmpty() && pkg != packageName && pkg !in OVERLAYS) evPkg = pkg
         }
         // direkt, så att dappri hinner undan för Samsungs panel, och igen när fönsterlistan har satt sig
@@ -225,7 +221,7 @@ class DropService : AccessibilityService() {
                 android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> {
                     names.append(w.title ?: "?").append(':').append(r.height()).append(' ')
                     if (r.top <= 0 && r.height() in 1..(80 * d).toInt() && r.width() >= wm.width() * 0.9) { sb = true; bar = w }
-                    if (r.height() > wm.height() * 0.6 && r.width() >= wm.width() * 0.9 && !locked) shade = true
+                    if (r.height() > wm.height() * 0.6 && r.width() >= wm.width() * 0.9 && !locked && fromSystem(w)) shade = true
                 }
             }
         }
@@ -237,10 +233,26 @@ class DropService : AccessibilityService() {
         }
         val full = sawStatusBar && !sb && !locked
         Hub.env = "panel=$shade helskärm=$full tangentbord=$ime ledigt=${Hub.freeRight} | $names"
-        if (late) bar?.let { Hub.freeRight = freeRight(it, wm.width(), d) }
+        if (late) bar?.let { Hub.freeRight = freeRight(it, wm.width(), d); lookForChip(it) }
         if (Hub.imeTop != ime) { Hub.imeTop = ime; Hub.changed() }
         ov.setEnv(shade, full)
     }
+    /** Panelen hör till systemets gränssnitt. Skärminspelarens stora osynliga fönster är inte panelen och ska inte gömma dappri. */
+    private fun fromSystem(w: android.view.accessibility.AccessibilityWindowInfo): Boolean = try {
+        val p = w.root?.packageName?.toString(); p == null || p == "com.android.systemui"
+    } catch (e: Throwable) { true }
+
+    /** Syns Samsungs eget piller i statusraden visar One UI samma sak som dappri. */
+    fun lookForChip(b: android.view.accessibility.AccessibilityWindowInfo? = null) {
+        try {
+            val h = 80 * resources.displayMetrics.density; val r = android.graphics.Rect()
+            val roots = if (b != null) listOf(b.root) else windows.filter { it.getBoundsInScreen(r); it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM && r.top <= 0 && r.height() < h }.map { it.root }
+            Hub.oneChip = roots.filterNotNull().any { n -> CHIPS.any { id -> n.findAccessibilityNodeInfosByViewId("com.android.systemui:id/$id").any { it.isVisibleToUser && it.getBoundsInScreen(r).let { r.width() > 0 } } } }
+            if (Hub.oneChip) Hub.oneChipAt = System.currentTimeMillis()
+        } catch (e: Throwable) { }
+    }
+    private val CHIPS = listOf("ongoing_activity_capsule", "samsung_ongoing_activity_chip_container", "samsung_ongoing_cast_chip", "ongoing_call_chip")
+
     /** Var Samsungs ikoner börjar till höger om kameran. 0 = går inte att läsa. */
     private fun freeRight(w: android.view.accessibility.AccessibilityWindowInfo, width: Int, d: Float): Float {
         val from = width / 2f + 16 * d; var min = Float.MAX_VALUE; var left = 90
@@ -266,7 +278,6 @@ class DropService : AccessibilityService() {
         try { unregisterReceiver(screenReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(battReceiver) } catch (e: Exception) { }
         try { unregisterReceiver(sysReceiver) } catch (e: Exception) { }
-        shots?.stop()
         handler.removeCallbacksAndMessages(null)
         aura?.detach()
         aura = null
